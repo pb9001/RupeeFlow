@@ -1,0 +1,5 @@
+$kind: collection
+name: QA Automation
+order: 9000
+description: |-
+  Automated positive and negative tests. Dummy data only, localhost only. Run in order (folders 01 to 07). Destructive requests (DELETE, admin writes, account deletion) are intentionally not included.

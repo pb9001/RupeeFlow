@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{baseUrl}}/categories"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"name":"Custom Expense","type":"EXPENSE","icon":"tag","color":"#3366FF","active":true}'
+order: 2000

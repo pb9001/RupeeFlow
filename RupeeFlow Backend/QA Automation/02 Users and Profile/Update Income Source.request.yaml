@@ -1,0 +1,28 @@
+$kind: http-request
+name: 'Update Income Source'
+method: PUT
+url: '{{baseUrl}}/income-sources/{{incomeSourceId}}'
+order: 7000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "sourceName": "Dummy Salary",
+      "expectedAmount": 55000.00,
+      "frequency": "MONTHLY",
+      "primary": true,
+      "active": true
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200", function () { pm.expect([200]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.expect(Number(j.expectedAmount)).to.eql(55000);
+      }

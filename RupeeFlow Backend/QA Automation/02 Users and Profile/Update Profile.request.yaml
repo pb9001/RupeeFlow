@@ -1,0 +1,26 @@
+$kind: http-request
+name: 'Update Profile'
+method: PUT
+url: '{{baseUrl}}/profile'
+order: 2000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "occupation": "PROFESSIONAL",
+      "currency": "INR",
+      "onboardingCompleted": true
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200", function () { pm.expect([200]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.test("Profile saved", function () { pm.expect(j.occupation).to.eql("PROFESSIONAL"); pm.expect(j.currency).to.eql("INR"); pm.expect(j.onboardingCompleted).to.eql(true); });
+      }

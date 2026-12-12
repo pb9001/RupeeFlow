@@ -1,0 +1,35 @@
+$kind: http-request
+name: 'Create Split Expense'
+method: POST
+url: '{{baseUrl}}/splits'
+order: 25000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "title": "Dummy Dinner",
+      "totalAmount": 900.00,
+      "ownerShare": 300.00,
+      "splitType": "CUSTOM",
+      "expenseDate": "2026-12-11",
+      "categoryId": {{catExpenseId}},
+      "participants": [
+        { "participantName": "Dummy Friend A", "shareAmount": 300.00 },
+        { "participantName": "Dummy Friend B", "shareAmount": 300.00 }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 201", function () { pm.expect([201]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.expect(j.id).to.be.a("number"); pm.expect(Number(j.totalAmount)).to.eql(900);
+      }
+      try { var v_splitId = (j.id); if (v_splitId !== undefined && v_splitId !== null) { pm.collectionVariables.set("splitId", String(v_splitId)); } } catch (e) {}
+      try { var v_participantId = ((j.participants && j.participants[0]) ? j.participants[0].id : undefined); if (v_participantId !== undefined && v_participantId !== null) { pm.collectionVariables.set("participantId", String(v_participantId)); } } catch (e) {}

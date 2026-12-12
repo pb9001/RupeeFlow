@@ -1,0 +1,32 @@
+$kind: http-request
+name: 'Rename category B to new unique name (200)'
+method: PUT
+url: '{{baseUrl}}/categories/{{catExpenseBId}}'
+order: 19000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "{{qaCatBNewName}}",
+      "type": "EXPENSE",
+      "icon": "tag",
+      "color": "#3366FF",
+      "active": true
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      pm.collectionVariables.set('qaCatBNewName', 'QA Dummy Expense B Renamed ' + String(Date.now()));
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200", function () { pm.expect([200]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.test("Category B renamed to the new unique name", function () { pm.expect(j.id).to.eql(Number(pm.collectionVariables.get("catExpenseBId"))); pm.expect(j.name).to.eql(pm.collectionVariables.get("qaCatBNewName")); });
+      }

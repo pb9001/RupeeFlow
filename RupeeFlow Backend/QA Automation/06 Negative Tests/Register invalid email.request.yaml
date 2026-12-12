@@ -1,0 +1,26 @@
+$kind: http-request
+name: 'Register invalid email'
+method: POST
+url: '{{baseUrl}}/auth/register'
+order: 5000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "fullName": "Bad Email",
+      "email": "bad-email",
+      "password": "{{$guid}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[VALIDATION] Status is 400", function () { pm.expect([400]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("[VALIDATION] Error body has standard shape (status, message)", function () { pm.expect(j, "body must be JSON").to.be.an("object"); pm.expect(j.status).to.eql(pm.response.code); pm.expect(j.message).to.be.a("string").and.not.empty; });
+      pm.test("[VALIDATION] fieldErrors lists the invalid fields", function () { pm.expect(j && j.fieldErrors).to.be.an("object"); pm.expect(Object.keys(j.fieldErrors)).to.not.be.empty; });

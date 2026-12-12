@@ -1,0 +1,11 @@
+$kind: http-request
+name: 'Mark All Notifications Read'
+method: PATCH
+url: '{{baseUrl}}/notifications/read-all'
+order: 31000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200 or 204", function () { pm.expect([200,204]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });

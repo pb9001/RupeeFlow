@@ -1,0 +1,14 @@
+$kind: http-request
+name: 'List Notifications'
+method: GET
+url: '{{baseUrl}}/notifications'
+order: 29000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200", function () { pm.expect([200]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      try { var v_notificationId = (((Array.isArray(j) ? j : (j.content || []))[0] || {}).id); if (v_notificationId !== undefined && v_notificationId !== null) { pm.collectionVariables.set("notificationId", String(v_notificationId)); } } catch (e) {}

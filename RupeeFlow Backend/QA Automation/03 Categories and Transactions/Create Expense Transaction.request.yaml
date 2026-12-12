@@ -1,0 +1,29 @@
+$kind: http-request
+name: 'Create Expense Transaction'
+method: POST
+url: '{{baseUrl}}/transactions'
+order: 5000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "type": "EXPENSE",
+      "amount": 499.99,
+      "categoryId": {{catExpenseId}},
+      "description": "Dummy groceries",
+      "transactionDate": "2026-12-11"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 201", function () { pm.expect([201]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.test("Expense stored correctly", function () { pm.expect(j.id).to.be.a("number"); pm.expect(Number(j.amount)).to.eql(499.99); pm.expect(j.type).to.eql("EXPENSE"); pm.expect(j.transactionDate).to.eql("2026-12-11"); });
+      }
+      try { var v_txnId = (j.id); if (v_txnId !== undefined && v_txnId !== null) { pm.collectionVariables.set("txnId", String(v_txnId)); } } catch (e) {}

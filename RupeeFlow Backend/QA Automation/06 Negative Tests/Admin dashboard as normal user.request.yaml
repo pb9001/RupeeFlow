@@ -1,0 +1,14 @@
+$kind: http-request
+name: 'Admin dashboard as normal user'
+method: GET
+url: '{{baseUrl}}/admin/dashboard'
+order: 39000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[AUTHZ] Status is 403", function () { pm.expect([403]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("[AUTHZ] Error body has standard shape (status, message)", function () { pm.expect(j, "body must be JSON").to.be.an("object"); pm.expect(j.status).to.eql(pm.response.code); pm.expect(j.message).to.be.a("string").and.not.empty; });
+      pm.test("[KNOWN-ISSUE] error path field is populated", function () { pm.expect(j && j.path).to.be.a("string").and.not.empty; });

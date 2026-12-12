@@ -1,0 +1,16 @@
+$kind: http-request
+name: 'Daily Allowance'
+method: GET
+url: '{{baseUrl}}/allowance'
+order: 18000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200", function () { pm.expect([200]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.test("Allowance fields", function () { ["allowance","remainingBudget","availableCash","savingsAllocation"].forEach(function (k) { pm.expect(j).to.have.property(k); }); pm.expect(j.remainingDays).to.be.a("number"); });
+      }

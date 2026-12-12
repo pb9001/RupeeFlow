@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/register"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"fullName":"Example User","email":"example@rupeeflow.local","password":"{{examplePassword}}"}'
+order: 1000

@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'Mark Notification Read'
+method: PATCH
+url: '{{baseUrl}}/notifications/{{notificationId}}/read'
+order: 30000
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      if (!pm.collectionVariables.get('notificationId')) { pm.execution.skipRequest(); }
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200 or 204", function () { pm.expect([200,204]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });

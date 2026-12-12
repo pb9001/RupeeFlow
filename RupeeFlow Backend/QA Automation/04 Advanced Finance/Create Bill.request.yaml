@@ -1,0 +1,31 @@
+$kind: http-request
+name: 'Create Bill'
+method: POST
+url: '{{baseUrl}}/bills'
+order: 20000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Dummy Internet Bill",
+      "categoryId": {{catExpenseId}},
+      "amount": 799.00,
+      "frequency": "MONTHLY",
+      "nextDueDate": "2026-12-20",
+      "reminderDays": 3,
+      "active": true
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 201", function () { pm.expect([201]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.expect(j.id).to.be.a("number"); pm.expect(j.frequency).to.eql("MONTHLY");
+      }
+      try { var v_billId = (j.id); if (v_billId !== undefined && v_billId !== null) { pm.collectionVariables.set("billId", String(v_billId)); } } catch (e) {}

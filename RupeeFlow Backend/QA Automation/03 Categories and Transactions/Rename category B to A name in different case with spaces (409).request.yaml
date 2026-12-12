@@ -1,0 +1,30 @@
+$kind: http-request
+name: 'Rename category B to A name in different case with spaces (409)'
+method: PUT
+url: '{{baseUrl}}/categories/{{catExpenseBId}}'
+order: 17000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "{{qaCatAMangledName}}",
+      "type": "EXPENSE",
+      "icon": "tag",
+      "color": "#3366FF",
+      "active": true
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // Same name as category A, but upper-cased and padded with spaces: the backend must trim and compare case-insensitively.
+      pm.collectionVariables.set('qaCatAMangledName', '   ' + String(pm.collectionVariables.get('qaExpectedRename')).toUpperCase() + '   ');
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[VALIDATION][DUPLICATE] Status is 409 (trimmed, case-insensitive)", function () { pm.expect([409]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("[VALIDATION][DUPLICATE] Message is 'Category already exists'", function () { pm.expect(j, "body must be JSON").to.be.an("object"); pm.expect(j.status).to.eql(409); pm.expect(j.message).to.eql("Category already exists"); });

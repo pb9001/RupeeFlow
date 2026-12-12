@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/allowance"
+method: GET
+order: 4000

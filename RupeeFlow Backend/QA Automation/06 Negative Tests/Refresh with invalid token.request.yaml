@@ -1,0 +1,24 @@
+$kind: http-request
+name: 'Refresh with invalid token'
+method: POST
+url: '{{baseUrl}}/auth/refresh'
+order: 10000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "refreshToken": "dummy-invalid-refresh-token"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[AUTH][KNOWN-ISSUE: returns 400] Status is 401", function () { pm.expect([401]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("[AUTH][KNOWN-ISSUE: returns 400] Error body has standard shape (status, message)", function () { pm.expect(j, "body must be JSON").to.be.an("object"); pm.expect(j.status).to.eql(pm.response.code); pm.expect(j.message).to.be.a("string").and.not.empty; });
+      pm.test("[KNOWN-ISSUE] error path field is populated", function () { pm.expect(j && j.path).to.be.a("string").and.not.empty; });

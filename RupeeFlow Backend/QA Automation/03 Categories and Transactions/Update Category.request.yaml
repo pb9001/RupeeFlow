@@ -1,0 +1,34 @@
+$kind: http-request
+name: 'Update Category'
+method: PUT
+url: '{{baseUrl}}/categories/{{catExpenseId}}'
+order: 3000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "QA Dummy Expense Renamed {{qaRenameSuffix}}",
+      "type": "EXPENSE",
+      "icon": "tag",
+      "color": "#FF5733",
+      "active": true
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // Unique per run so a re-run on the same QA account does not rename onto an existing name.
+      pm.variables.set('qaRenameSuffix', String(Date.now()));
+      pm.collectionVariables.set('qaExpectedRename', 'QA Dummy Expense Renamed ' + pm.variables.get('qaRenameSuffix'));
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200", function () { pm.expect([200]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.expect(j.name).to.eql(pm.collectionVariables.get("qaExpectedRename"));
+      }

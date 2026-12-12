@@ -1,0 +1,29 @@
+$kind: http-request
+name: 'Cross-user: update other user transaction'
+method: PUT
+url: '{{baseUrl}}/transactions/{{txnId}}'
+order: 34000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "type": "EXPENSE",
+      "amount": 1.00,
+      "categoryId": {{catExpenseId}},
+      "description": "cross-user attempt",
+      "transactionDate": "2026-12-11"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: '{{otherAccessToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[AUTHZ][CROSS-USER] Status is 403 or 404", function () { pm.expect([403,404]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("[AUTHZ][CROSS-USER] Error body has standard shape (status, message)", function () { pm.expect(j, "body must be JSON").to.be.an("object"); pm.expect(j.status).to.eql(pm.response.code); pm.expect(j.message).to.be.a("string").and.not.empty; });

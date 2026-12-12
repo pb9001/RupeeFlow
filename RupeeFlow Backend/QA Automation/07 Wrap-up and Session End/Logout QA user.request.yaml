@@ -1,0 +1,23 @@
+$kind: http-request
+name: 'Logout QA user'
+method: POST
+url: '{{baseUrl}}/auth/logout'
+order: 2000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "refreshToken": "{{refreshToken}}"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      pm.collectionVariables.set('loggedOutRefreshToken', pm.collectionVariables.get('refreshToken'));
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200 or 204", function () { pm.expect([200,204]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });

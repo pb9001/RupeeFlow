@@ -1,0 +1,28 @@
+$kind: http-request
+name: 'Update category B with unchanged name (200)'
+method: PUT
+url: '{{baseUrl}}/categories/{{catExpenseBId}}'
+order: 18000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "{{qaCatBName}}",
+      "type": "EXPENSE",
+      "icon": "tag",
+      "color": "#3366FF",
+      "active": true
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200", function () { pm.expect([200]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.test("Name unchanged after same-name update", function () { pm.expect(j.id).to.eql(Number(pm.collectionVariables.get("catExpenseBId"))); pm.expect(j.name).to.eql(pm.collectionVariables.get("qaCatBName")); });
+      }

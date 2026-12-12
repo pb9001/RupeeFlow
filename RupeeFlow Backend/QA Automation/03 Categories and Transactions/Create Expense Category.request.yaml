@@ -1,0 +1,34 @@
+$kind: http-request
+name: 'Create Expense Category'
+method: POST
+url: '{{baseUrl}}/categories'
+order: 1000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "QA Dummy Expense {{qaCatSuffix}}",
+      "type": "EXPENSE",
+      "icon": "tag",
+      "color": "#FF5733",
+      "active": true
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // Unique per run so a re-run on the same QA account does not hit a duplicate-name 409.
+      pm.variables.set('qaCatSuffix', String(Date.now()));
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 201", function () { pm.expect([201]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.test("Category created", function () { pm.expect(j.id).to.be.a("number"); pm.expect(j.type).to.eql("EXPENSE"); pm.expect(j.systemDefault).to.eql(false); });
+      }
+      try { var v_catExpenseId = (j.id); if (v_catExpenseId !== undefined && v_catExpenseId !== null) { pm.collectionVariables.set("catExpenseId", String(v_catExpenseId)); } } catch (e) {}

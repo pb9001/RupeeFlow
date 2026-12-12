@@ -1,0 +1,27 @@
+$kind: http-request
+name: 'Add Goal Contribution'
+method: POST
+url: '{{baseUrl}}/savings-goals/{{goalId}}/contributions'
+order: 9000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "amount": 1000.00,
+      "contributionDate": "2026-12-11",
+      "note": "Dummy contribution"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 201", function () { pm.expect([201]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.expect(Number(j.amount)).to.eql(1000);
+      }
+      try { var v_contributionId = (j.id); if (v_contributionId !== undefined && v_contributionId !== null) { pm.collectionVariables.set("contributionId", String(v_contributionId)); } } catch (e) {}

@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/bills/upcoming"
+method: GET
+order: 6000

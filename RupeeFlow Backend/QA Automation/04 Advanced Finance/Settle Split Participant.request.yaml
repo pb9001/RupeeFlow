@@ -1,0 +1,27 @@
+$kind: http-request
+name: 'Settle Split Participant'
+method: POST
+url: '{{baseUrl}}/splits/{{splitId}}/participants/{{participantId}}/settlements'
+order: 28000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "amount": 100.00,
+      "settlementDate": "2026-12-11",
+      "note": "Dummy settlement"
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      if (!pm.collectionVariables.get('participantId')) { pm.execution.skipRequest(); }
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200 or 201", function () { pm.expect([200,201]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });

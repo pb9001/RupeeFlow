@@ -1,0 +1,40 @@
+$kind: http-request
+name: 'Register QA user'
+method: POST
+url: '{{baseUrl}}/auth/register'
+order: 2000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "fullName": "QA User",
+      "email": "{{qaRunEmail}}",
+      "password": "{{qaPassword}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      if (!pm.collectionVariables.get('qaRunEmail')) { pm.collectionVariables.set('qaRunEmail', 'qa.user.run2@rupeeflow.local'); }
+      if (!pm.collectionVariables.get('qaPassword')) { pm.collectionVariables.set('qaPassword', 'Qa' + pm.variables.replaceIn('{{$randomUUID}}').replace(/-/g, '').slice(0, 16) + '#9'); }
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Capture tokens before asserting: the collection-level script runs after this one.
+      var _b = null; try { _b = pm.response.json(); } catch (e) { _b = null; }
+      if ([200, 201].indexOf(pm.response.code) !== -1 && _b && _b.accessToken && _b.refreshToken) {
+        pm.collectionVariables.set('accessToken', _b.accessToken);
+        pm.collectionVariables.set('refreshToken', _b.refreshToken);
+      }
+      pm.test("[POSITIVE] Status is 201 (or 409 'already registered' on a re-run)", function () { pm.expect([201, 409]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null && pm.response.code === 201) {
+        pm.test("Tokens issued", function () { pm.expect(j.accessToken).to.be.a("string").and.not.empty; pm.expect(j.refreshToken).to.be.a("string").and.not.empty; pm.expect(j.tokenType).to.eql("Bearer"); pm.expect(j.expiresInMinutes).to.be.a("number"); });
+        pm.test("Tokens stored in collection variables", function () { pm.expect(pm.collectionVariables.get("accessToken")).to.be.a("string").and.not.empty; pm.expect(pm.collectionVariables.get("refreshToken")).to.be.a("string").and.not.empty; });
+      }

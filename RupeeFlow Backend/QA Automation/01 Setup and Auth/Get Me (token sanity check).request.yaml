@@ -1,0 +1,20 @@
+$kind: http-request
+name: 'Get Me (token sanity check)'
+method: GET
+url: '{{baseUrl}}/users/me'
+order: 5000
+auth:
+  type: bearer
+  credentials:
+    token: '{{accessToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200", function () { pm.expect([200]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.test("Returns the QA user", function () { pm.expect(j.email).to.eql(pm.collectionVariables.get("qaRunEmail")); pm.expect(j.role).to.eql("USER"); pm.expect(j.status).to.eql("ACTIVE"); pm.expect(j).to.not.have.property("password"); });
+      }

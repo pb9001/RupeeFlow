@@ -1,0 +1,29 @@
+$kind: http-request
+name: 'Create Savings Goal'
+method: POST
+url: '{{baseUrl}}/savings-goals'
+order: 5000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Dummy Emergency Fund",
+      "description": "Test goal",
+      "targetAmount": 100000.00,
+      "targetDate": "2027-06-30",
+      "status": "ACTIVE"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 201", function () { pm.expect([201]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.expect(j.id).to.be.a("number"); pm.expect(j.status).to.eql("ACTIVE");
+      }
+      try { var v_goalId = (j.id); if (v_goalId !== undefined && v_goalId !== null) { pm.collectionVariables.set("goalId", String(v_goalId)); } } catch (e) {}

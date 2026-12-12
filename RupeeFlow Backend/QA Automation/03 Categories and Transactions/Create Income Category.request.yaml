@@ -1,0 +1,34 @@
+$kind: http-request
+name: 'Create Income Category'
+method: POST
+url: '{{baseUrl}}/categories'
+order: 2000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "QA Dummy Income {{qaCatSuffix}}",
+      "type": "INCOME",
+      "icon": "wallet",
+      "color": "#33AA55",
+      "active": true
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // Unique per run so a re-run on the same QA account does not hit a duplicate-name 409.
+      pm.variables.set('qaCatSuffix', String(Date.now()));
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 201", function () { pm.expect([201]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.expect(j.type).to.eql("INCOME");
+      }
+      try { var v_catIncomeId = (j.id); if (v_catIncomeId !== undefined && v_catIncomeId !== null) { pm.collectionVariables.set("catIncomeId", String(v_catIncomeId)); } } catch (e) {}

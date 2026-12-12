@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{baseUrl}}/users/me"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"fullName":"Example User","email":"example@rupeeflow.local"}'
+order: 2000

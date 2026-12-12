@@ -1,0 +1,21 @@
+$kind: http-request
+name: 'List Transactions (paged)'
+method: GET
+url: '{{baseUrl}}/transactions?page=0&size=10'
+order: 9000
+queryParams:
+  - key: page
+    value: '0'
+  - key: size
+    value: '10'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200", function () { pm.expect([200]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.test("Paged response", function () { pm.expect(j.content).to.be.an("array").that.is.not.empty; pm.expect(j.totalElements).to.be.at.least(2); });
+      }

@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{baseUrl}}/transactions"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"type":"EXPENSE","amount":499.99,"categoryId":7,"description":"Groceries","transactionDate":"2026-12-11"}'
+order: 4000

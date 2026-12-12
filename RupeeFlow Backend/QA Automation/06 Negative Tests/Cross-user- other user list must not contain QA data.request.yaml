@@ -1,0 +1,20 @@
+$kind: http-request
+name: 'Cross-user: other user list must not contain QA data'
+method: GET
+url: '{{baseUrl}}/transactions'
+order: 38000
+auth:
+  type: bearer
+  credentials:
+    token: '{{otherAccessToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[AUTHZ][CROSS-USER] Status is 200", function () { pm.expect([200]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.test("Second user sees none of the QA user transactions", function () { var id = Number(pm.collectionVariables.get("txnId")); pm.expect(j.content.some(function (t) { return t.id === id; })).to.eql(false); });
+      }

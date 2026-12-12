@@ -1,0 +1,19 @@
+$kind: http-request
+name: 'PDF Report'
+method: GET
+url: '{{baseUrl}}/reports/pdf?from=2026-12-01&to=2026-12-31'
+order: 7000
+queryParams:
+  - key: from
+    value: '2026-12-01'
+  - key: to
+    value: '2026-12-31'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200", function () { pm.expect([200]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      pm.test("Content-Type is application/pdf", function () { pm.expect(pm.response.headers.get("Content-Type")).to.include("application/pdf"); });
+      pm.test("Attachment filename present", function () { pm.expect(pm.response.headers.get("Content-Disposition")).to.include("rupeeflow-2026-12-01-2026-12-31.pdf"); });
+      pm.test("PDF body is not empty", function () { pm.expect(Number(pm.response.headers.get("Content-Length") || pm.response.size().body)).to.be.above(0); });

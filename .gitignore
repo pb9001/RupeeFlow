@@ -22,3 +22,26 @@ application-local.properties
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Local credentials and security files
+.aws/
+.my.cnf
+.mylogin.cnf
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+
+# Local Spring Boot configuration
+application-local.yml
+application-local.yaml
+
+# Postman local configuration
+/.postman/resources.yaml
+/postman/globals/workspace.globals.yaml
+*.postman_environment.json
+*.postman_globals.json
+
+# Generated API testing reports
+newman/

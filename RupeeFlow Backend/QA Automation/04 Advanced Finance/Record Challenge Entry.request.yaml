@@ -1,0 +1,27 @@
+$kind: http-request
+name: 'Record Challenge Entry'
+method: POST
+url: '{{baseUrl}}/challenges/{{challengeId}}/entries'
+order: 16000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "dayNumber": 1,
+      "savingDate": "2026-12-11",
+      "savedAmount": 50.00
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200 or 201", function () { pm.expect([200,201]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.expect(j.dayNumber).to.eql(1);
+      }
+      try { var v_challengeEntryId = (j.id); if (v_challengeEntryId !== undefined && v_challengeEntryId !== null) { pm.collectionVariables.set("challengeEntryId", String(v_challengeEntryId)); } } catch (e) {}

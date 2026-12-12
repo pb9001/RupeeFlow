@@ -1,0 +1,29 @@
+$kind: http-request
+name: 'Create Income Source'
+method: POST
+url: '{{baseUrl}}/income-sources'
+order: 5000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "sourceName": "Dummy Salary",
+      "expectedAmount": 50000.00,
+      "frequency": "MONTHLY",
+      "primary": true,
+      "active": true
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200 or 201", function () { pm.expect([200,201]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.test("Income source created", function () { pm.expect(j.id).to.be.a("number"); pm.expect(j.sourceName).to.eql("Dummy Salary"); });
+      }
+      try { var v_incomeSourceId = (j.id); if (v_incomeSourceId !== undefined && v_incomeSourceId !== null) { pm.collectionVariables.set("incomeSourceId", String(v_incomeSourceId)); } } catch (e) {}

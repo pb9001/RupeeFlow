@@ -1,0 +1,30 @@
+$kind: http-request
+name: 'Create Budget'
+method: POST
+url: '{{baseUrl}}/budgets'
+order: 1000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Dummy December Groceries",
+      "limitAmount": 5000.00,
+      "startDate": "2026-12-01",
+      "endDate": "2026-12-31",
+      "categoryId": {{catExpenseId}},
+      "warningPercentage": 80
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 201", function () { pm.expect([201]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.test("Budget created with usage fields", function () { pm.expect(j.id).to.be.a("number"); pm.expect(Number(j.limitAmount)).to.eql(5000); pm.expect(j).to.have.property("spent"); pm.expect(j).to.have.property("remaining"); pm.expect(j).to.have.property("usagePercent"); });
+      }
+      try { var v_budgetId = (j.id); if (v_budgetId !== undefined && v_budgetId !== null) { pm.collectionVariables.set("budgetId", String(v_budgetId)); } } catch (e) {}

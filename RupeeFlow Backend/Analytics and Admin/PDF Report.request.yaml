@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{baseUrl}}/reports/pdf?from=2026-12-01&to=2026-12-31"
+method: GET
+order: 4000
+queryParams:
+  - key: from
+    value: '2026-12-01'
+  - key: to
+    value: '2026-12-31'

@@ -1,0 +1,69 @@
+$kind: collection
+description: ""
+variables:
+  baseUrl: http://localhost:8080/api
+  accessToken: ""
+  refreshToken: ""
+  qaRunEmail: qa.user.run2@rupeeflow.local
+  otherRunEmail: qa.other.run2@rupeeflow.local
+  qaPassword: ""
+  otherPassword: ""
+  otherAccessToken: ""
+  otherRefreshToken: ""
+  oldRefreshToken: ""
+  loggedOutRefreshToken: ""
+  incomeSourceId: ""
+  catExpenseId: ""
+  catIncomeId: ""
+  catExpenseBId: ""
+  qaCatBName: ""
+  qaCatAName: ""
+  qaCatAMangledName: ""
+  qaCatBNewName: ""
+  txnId: ""
+  budgetId: ""
+  goalId: ""
+  contributionId: ""
+  challengeId: ""
+  challengeEntryId: ""
+  billId: ""
+  splitId: ""
+  participantId: ""
+  notificationId: ""
+scripts:
+  - type: http:afterResponse
+    code: |-
+      // Fallback token capture (runs AFTER each request's own afterResponse script, so auth
+      // requests also capture tokens themselves before asserting).
+      // Tokens are stored only as session (current) collection values, never as initial values,
+      // and are never logged. A request selects the "other" user slot by setting the
+      // request-scoped variable tokenPrefix = 'other' in its pre-request script (pm.variables is
+      // reset for every request, so it cannot leak into later requests).
+      var path = pm.request.url.getPath();
+      if (/\/auth\/(register|login|refresh)$/.test(path) && [200, 201].indexOf(pm.response.code) !== -1) {
+        var body = null;
+        try { body = pm.response.json(); } catch (e) { body = null; }
+        if (body && body.accessToken && body.refreshToken) {
+          // The slot is chosen from the identity inside the issued access token (JWT `sub`), never
+          // from request ordering or request-scoped variables, so the primary user's tokens can
+          // never land in the second user's slot (or vice versa). Refresh responses carry the
+          // same identity as the token they replace.
+          var prefix = '';
+          try {
+            var payload = JSON.parse(Buffer.from(body.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+            var otherEmail = String(pm.collectionVariables.get('otherRunEmail') || '').toLowerCase();
+            if (otherEmail && String(payload.sub || '').toLowerCase() === otherEmail) { prefix = 'other'; }
+          } catch (e) { prefix = pm.variables.get('tokenPrefix') || ''; }
+          var accessKey = prefix ? prefix + 'AccessToken' : 'accessToken';
+          var refreshKey = prefix ? prefix + 'RefreshToken' : 'refreshToken';
+          pm.collectionVariables.set(accessKey, body.accessToken);
+          pm.collectionVariables.set(refreshKey, body.refreshToken);
+        }
+      }
+    language: text/javascript
+auth:
+  - id: 79427909-58f5-4ee7-845c-0422f1452919
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{accessToken}}"

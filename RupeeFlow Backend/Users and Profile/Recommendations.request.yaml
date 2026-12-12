@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/profile/recommendations"
+method: GET
+order: 7000

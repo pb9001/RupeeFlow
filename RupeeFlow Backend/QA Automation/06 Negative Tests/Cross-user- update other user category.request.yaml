@@ -1,0 +1,34 @@
+$kind: http-request
+name: 'Cross-user: update other user category'
+method: PUT
+url: '{{baseUrl}}/categories/{{catExpenseId}}'
+order: 34500
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "cross-user rename attempt {{qaCrossSuffix}}",
+      "type": "EXPENSE",
+      "icon": "tag",
+      "color": "#FF5733",
+      "active": true
+    }
+auth:
+  type: bearer
+  credentials:
+    token: '{{otherAccessToken}}'
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      pm.variables.set('qaCrossSuffix', String(Date.now()));
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // API.md contract: editing another user's category returns 403.
+      pm.test("[AUTHZ][CROSS-USER] Status is 403 (documented contract for another user's category)", function () { pm.expect([403]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("[AUTHZ][CROSS-USER] Error body has standard shape (status, message)", function () { pm.expect(j, "body must be JSON").to.be.an("object"); pm.expect(j.status).to.eql(pm.response.code); pm.expect(j.message).to.be.a("string").and.not.empty; });

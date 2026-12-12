@@ -1,0 +1,21 @@
+$kind: http-request
+name: 'Filter Transactions (type + search)'
+method: GET
+url: '{{baseUrl}}/transactions?type=EXPENSE&search=groceries'
+order: 10000
+queryParams:
+  - key: type
+    value: 'EXPENSE'
+  - key: search
+    value: 'groceries'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200", function () { pm.expect([200]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.test("Only expenses returned", function () { pm.expect(j.content).to.be.an("array"); j.content.forEach(function (t) { pm.expect(t.type).to.eql("EXPENSE"); }); });
+      }

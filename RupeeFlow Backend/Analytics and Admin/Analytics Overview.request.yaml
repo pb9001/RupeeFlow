@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/analytics/overview"
+method: GET
+order: 1000

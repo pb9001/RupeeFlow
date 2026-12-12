@@ -1,0 +1,29 @@
+$kind: http-request
+name: 'Create Income Transaction'
+method: POST
+url: '{{baseUrl}}/transactions'
+order: 6000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "type": "INCOME",
+      "amount": 50000.00,
+      "categoryId": {{catIncomeId}},
+      "incomeSourceId": {{incomeSourceId}},
+      "description": "Dummy salary",
+      "transactionDate": "2026-12-01"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 201", function () { pm.expect([201]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.expect(j.type).to.eql("INCOME"); pm.expect(Number(j.amount)).to.eql(50000);
+      }

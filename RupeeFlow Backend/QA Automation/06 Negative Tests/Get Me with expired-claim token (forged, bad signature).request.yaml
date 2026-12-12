@@ -1,0 +1,18 @@
+$kind: http-request
+name: 'Get Me with expired-claim token (forged, bad signature)'
+method: GET
+url: '{{baseUrl}}/users/me'
+order: 14000
+auth:
+  type: bearer
+  credentials:
+    token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJxYUBleGFtcGxlLmxvY2FsIiwiZXhwIjoxNjAwMDAwMDAwfQ.ZHVtbXktaW52YWxpZC1zaWduYXR1cmU
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[AUTH] Status is 401", function () { pm.expect([401]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("[AUTH] Error body has standard shape (status, message)", function () { pm.expect(j, "body must be JSON").to.be.an("object"); pm.expect(j.status).to.eql(pm.response.code); pm.expect(j.message).to.be.a("string").and.not.empty; });
+      pm.test("[KNOWN-ISSUE] error path field is populated", function () { pm.expect(j && j.path).to.be.a("string").and.not.empty; });

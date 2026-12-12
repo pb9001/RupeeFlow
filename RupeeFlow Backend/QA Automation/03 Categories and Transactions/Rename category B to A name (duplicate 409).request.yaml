@@ -1,0 +1,30 @@
+$kind: http-request
+name: 'Rename category B to A name (duplicate 409)'
+method: PUT
+url: '{{baseUrl}}/categories/{{catExpenseBId}}'
+order: 15000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "{{qaCatAName}}",
+      "type": "EXPENSE",
+      "icon": "tag",
+      "color": "#3366FF",
+      "active": true
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // Category A's current name = the name set by Update Category earlier in this folder.
+      pm.collectionVariables.set('qaCatAName', pm.collectionVariables.get('qaExpectedRename'));
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[VALIDATION][DUPLICATE] Status is 409", function () { pm.expect([409]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("[VALIDATION][DUPLICATE] Message is 'Category already exists'", function () { pm.expect(j, "body must be JSON").to.be.an("object"); pm.expect(j.status).to.eql(409); pm.expect(j.message).to.eql("Category already exists"); });

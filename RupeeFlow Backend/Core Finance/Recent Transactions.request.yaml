@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/dashboard/recent-transactions"
+method: GET
+order: 6000

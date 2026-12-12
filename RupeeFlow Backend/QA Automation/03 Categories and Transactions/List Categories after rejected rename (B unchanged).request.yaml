@@ -1,0 +1,21 @@
+$kind: http-request
+name: 'List Categories after rejected rename (B unchanged)'
+method: GET
+url: '{{baseUrl}}/categories'
+order: 16000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 200", function () { pm.expect([200]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON array", function () { pm.expect(j).to.be.an("array"); });
+      if (Array.isArray(j)) {
+        var bId = Number(pm.collectionVariables.get("catExpenseBId"));
+        var aId = Number(pm.collectionVariables.get("catExpenseId"));
+        var b = j.filter(function (c) { return c.id === bId; })[0];
+        var a = j.filter(function (c) { return c.id === aId; })[0];
+        pm.test("[DUPLICATE] Category B keeps its original name after the rejected rename", function () { pm.expect(b, "category B must exist").to.be.an("object"); pm.expect(b.name).to.eql(pm.collectionVariables.get("qaCatBName")); });
+        pm.test("[DUPLICATE] Category A name is unchanged", function () { pm.expect(a, "category A must exist").to.be.an("object"); pm.expect(a.name).to.eql(pm.collectionVariables.get("qaExpectedRename")); });
+      }

@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{baseUrl}}/profile"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"occupation":"PROFESSIONAL","customOccupation":"","currency":"INR","onboardingCompleted":true}'
+order: 6000

@@ -1,0 +1,33 @@
+$kind: http-request
+name: 'Login QA user'
+method: POST
+url: '{{baseUrl}}/auth/login'
+order: 4000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{qaRunEmail}}",
+      "password": "{{qaPassword}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Capture tokens before asserting: the collection-level script runs after this one.
+      var _b = null; try { _b = pm.response.json(); } catch (e) { _b = null; }
+      if (pm.response.code === 200 && _b && _b.accessToken && _b.refreshToken) {
+        pm.collectionVariables.set('accessToken', _b.accessToken);
+        pm.collectionVariables.set('refreshToken', _b.refreshToken);
+      }
+      pm.test("[POSITIVE] Status is 200", function () { pm.expect([200]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.test("Tokens issued and stored", function () { pm.expect(j.accessToken).to.be.a("string").and.not.empty; pm.expect(j.refreshToken).to.be.a("string").and.not.empty; pm.expect(pm.collectionVariables.get("accessToken")).to.eql(j.accessToken); });
+      }

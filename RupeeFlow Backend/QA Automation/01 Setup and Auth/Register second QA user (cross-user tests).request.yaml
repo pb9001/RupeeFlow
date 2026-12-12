@@ -1,0 +1,40 @@
+$kind: http-request
+name: 'Register second QA user (cross-user tests)'
+method: POST
+url: '{{baseUrl}}/auth/register'
+order: 3000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "fullName": "QA Other User",
+      "email": "{{otherRunEmail}}",
+      "password": "{{otherPassword}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      if (!pm.collectionVariables.get('otherRunEmail')) { pm.collectionVariables.set('otherRunEmail', 'qa.other.run2@rupeeflow.local'); }
+      if (!pm.collectionVariables.get('otherPassword')) { pm.collectionVariables.set('otherPassword', 'Qa' + pm.variables.replaceIn('{{$randomUUID}}').replace(/-/g, '').slice(0, 16) + '#9'); }
+      pm.variables.set('tokenPrefix', 'other');
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Capture the second user's tokens before asserting (collection script runs afterwards).
+      var _b = null; try { _b = pm.response.json(); } catch (e) { _b = null; }
+      if ([200, 201].indexOf(pm.response.code) !== -1 && _b && _b.accessToken && _b.refreshToken) {
+        pm.collectionVariables.set('otherAccessToken', _b.accessToken);
+        pm.collectionVariables.set('otherRefreshToken', _b.refreshToken);
+      }
+      pm.test("[POSITIVE] Status is 201 (or 409 'already registered' on a re-run)", function () { pm.expect([201, 409]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null && pm.response.code === 201) {
+        pm.test("Second user token stored separately", function () { pm.expect(pm.collectionVariables.get("otherAccessToken")).to.be.a("string").and.not.empty; });
+      }

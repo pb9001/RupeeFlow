@@ -1,0 +1,36 @@
+$kind: http-request
+name: 'Create Second Expense Category (B)'
+method: POST
+url: '{{baseUrl}}/categories'
+order: 14000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "QA Dummy Expense B {{qaCatBSuffix}}",
+      "type": "EXPENSE",
+      "icon": "tag",
+      "color": "#3366FF",
+      "active": true
+    }
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // Unique per run. Category B is the rename target for the duplicate-name tests.
+      var s = String(Date.now()) + 'b';
+      pm.variables.set('qaCatBSuffix', s);
+      pm.collectionVariables.set('qaCatBName', 'QA Dummy Expense B ' + s);
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[POSITIVE] Status is 201", function () { pm.expect([201]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
+      if (j !== null) {
+        pm.test("Category B created with unique name", function () { pm.expect(j.id).to.be.a("number"); pm.expect(j.type).to.eql("EXPENSE"); pm.expect(j.name).to.eql(pm.collectionVariables.get("qaCatBName")); });
+      }
+      try { if (j.id !== undefined && j.id !== null) { pm.collectionVariables.set("catExpenseBId", String(j.id)); } } catch (e) {}

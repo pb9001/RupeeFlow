@@ -1,0 +1,13 @@
+$kind: http-request
+name: 'Split nonexistent ID'
+method: GET
+url: '{{baseUrl}}/splits/999999999'
+order: 32000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("[NOT-FOUND] Status is 404", function () { pm.expect([404]).to.include(pm.response.code); });
+      pm.test("Response time under 5000 ms", function () { pm.expect(pm.response.responseTime).to.be.below(5000); });
+      var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
+      pm.test("[NOT-FOUND] Error body has standard shape (status, message)", function () { pm.expect(j, "body must be JSON").to.be.an("object"); pm.expect(j.status).to.eql(pm.response.code); pm.expect(j.message).to.be.a("string").and.not.empty; });
