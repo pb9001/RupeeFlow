@@ -1,0 +1,29 @@
+.auth-layout { width: min(1110px, calc(100% - 2rem)); margin-inline: auto; }
+.auth-bar { display: flex; align-items: center; justify-content: space-between; padding-block: 1.15rem; }
+.auth-bar .brand { text-decoration: none; }
+.auth-frame { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); margin: clamp(1rem, 4vh, 3rem) auto 3rem; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); overflow: clip; }
+.auth-art { display: flex; flex-direction: column; justify-content: center; padding: clamp(1.5rem, 4vw, 4rem); min-height: 530px; background: radial-gradient(ellipse at 70% 32%, #305940, transparent 65%), #102c21; }
+.auth-art img { display: block; width: 100%; transform: rotate(-6deg); }
+.auth-art p { color: #f8fafc; font: 700 clamp(2.6rem, 4.8vw, 4.5rem)/1.04 var(--heading); letter-spacing: -.065em; }
+.auth-art em { color: #67dfae; font-style: normal; }
+.auth-panel { width: min(100%, 32rem); margin: auto; padding: clamp(1.5rem, 4.4vw, 3.75rem); overflow-wrap: anywhere; }
+.auth-panel:focus { outline: none; }
+.auth-panel h1 { font-size: clamp(2rem, 3.6vw, 2.8rem); margin: 1.2rem 0 .65rem; }
+.auth-panel p { font-size: .94rem; }
+.auth-panel a { text-underline-offset: .2rem; font-weight: 600; }
+.back-link { display: inline-flex; align-items: center; gap: .4rem; font-size: .85rem; }
+.auth-form { display: grid; gap: 1rem; margin-top: 1.65rem; }
+.auth-form .button .loader, .auth-form .button .spin { color: inherit; }
+.auth-form .button { margin-top: .35rem; }
+.password-control { position: relative; }
+.password-control input { padding-right: 3rem; }
+.password-control button { position: absolute; right: 2px; top: 2px; bottom: 2px; width: 40px; display: grid; place-items: center; border: none; border-radius: 6px; background: transparent; color: var(--secondary); }
+.forgot-link { justify-self: end; font-size: .85rem; }
+.auth-links { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .8rem; margin-top: 1.5rem; color: var(--secondary); font-size: .88rem; }
+.auth-status, .form-alert { border-left: 3px solid var(--positive); padding: .55rem .8rem; margin-top: 1rem; }
+.form-alert { color: var(--expense); margin: 0; border-color: currentColor; }
+.session-screen { min-height: 75vh; display: grid; align-content: center; justify-items: center; padding: 1rem; gap: 1rem; }
+@media (max-width: 700px) {
+  .auth-frame { grid-template-columns: minmax(0, 1fr); max-width: 32rem; }
+  .auth-art { display: none; }
+}

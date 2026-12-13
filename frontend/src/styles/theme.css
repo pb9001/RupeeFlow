@@ -1,0 +1,40 @@
+:root {
+  color-scheme: dark;
+  --bg: #0B1412;
+  --surface: #14221E;
+  --primary: #10B981;
+  --accent: #34D399;
+  --text: #F8FAFC;
+  --secondary: #94A3B8;
+  --expense: #F87171;
+  --warning: #FBBF24;
+  --border: #263832;
+  --positive: var(--accent);
+  --on-primary: #071d15;
+  --control-border: #61786e;
+  --shadow: 0 12px 36px rgb(0 0 0 / 18%);
+  --space-1: .5rem;
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+  --space-4: 2rem;
+  --radius: 14px;
+  --radius-sm: 8px;
+  --heading: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+  --body: Inter, 'Segoe UI', sans-serif;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #F5F8F7;
+  --surface: #FFFFFF;
+  --primary: #047857;
+  --accent: #10B981;
+  --text: #10221B;
+  --secondary: #52645C;
+  --expense: #DC2626;
+  --warning: #B45309;
+  --border: #DCE5E0;
+  --positive: var(--primary);
+  --on-primary: white;
+  --control-border: #74847c;
+  --shadow: 0 12px 36px rgb(22 55 40 / 10%);
+}

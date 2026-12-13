@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="220" viewBox="0 0 440 220">
+<defs>
+  <linearGradient id="paper" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#426e45"/><stop offset=".55" stop-color="#194f39"/><stop offset="1" stop-color="#103b2d"/></linearGradient>
+  <pattern id="lines" width="7" height="7" patternUnits="userSpaceOnUse"><path d="m-2 2 4-4m-2 9 7-7m-2 9 4-4" fill="none" stroke="#adce89" stroke-opacity=".25" stroke-width=".7"/></pattern>
+  <pattern id="waves" width="48" height="10" patternUnits="userSpaceOnUse"><path d="M-24 5Q-12 -3 0 5T24 5T48 5T72 5" fill="none" stroke="#b4d79a" stroke-width=".7" opacity=".6"/></pattern>
+  <g id="note"><rect width="218" height="108" rx="8" fill="url(#paper)" stroke="#81ad80"/><rect x="5" y="5" width="208" height="98" rx="6" fill="url(#lines)" stroke="#87b082" stroke-width=".7"/><rect x="12" y="12" width="194" height="84" rx="8" fill="url(#waves)" stroke="#a3c68e" stroke-width=".7"/>
+  <g transform="translate(109 54)"><ellipse rx="41" ry="36" fill="#205138" stroke="#9fbf81"/><ellipse rx="36" ry="31" fill="url(#lines)" stroke="#a9c990"/><path fill="#bad69e" d="M-14-19h31l-5 6H4l3 5h9l-5 6H7C5 5-1 8-7 8L9 23H-1L-18 6l3-4c8 0 13 0 15-4h-16l4-6H0c-2-4-6-5-17-5z"/></g>
+  <g fill="#c0d3a0" font-family="Georgia,serif" font-size="12"><text x="19" y="27">₹</text><text x="188" y="90">₹</text></g></g>
+</defs>
+<g transform="translate(64 57) rotate(-17 110 54)"><use href="#note"/></g>
+<g transform="translate(117 58) rotate(-4 110 54)"><use href="#note"/></g>
+<g transform="translate(148 69) rotate(12 110 54)"><use href="#note"/></g>
+</svg>
