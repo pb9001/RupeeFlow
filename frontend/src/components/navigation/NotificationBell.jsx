@@ -1,8 +1,8 @@
 import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bell, Check } from 'lucide-react'
-import { useResource } from '../../hooks/useResource'
-import { getNotifications, markAllRead, markRead } from '../../services/notificationApi'
+import { useNotifications } from '../../hooks/useNotifications'
+import { markAllRead, markRead } from '../../services/notificationApi'
 import { ResourceView } from '../common/ResourceView'
 import { Button } from '../common/Button'
 
@@ -12,7 +12,7 @@ export function NotificationBell() {
   const lock = useRef(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const notifications = useResource(getNotifications)
+  const notifications = useNotifications()
   const unread = notifications.data?.filter(note => !note.read).length
 
   async function update(id) {
@@ -23,7 +23,6 @@ export function NotificationBell() {
     try {
       if (id === undefined) await markAllRead()
       else await markRead(id)
-      notifications.retry()
     } catch (error) {
       setMessage(error.message)
     } finally {

@@ -35,8 +35,8 @@ function filtersToParams(filters) {
 }
 
 function TransactionSummary({ rows, filters }) {
-  const income = rows.filter(row => row.type === 'INCOME').reduce((sum, row) => sum + Number(row.amount), 0)
-  const expenses = rows.filter(row => row.type === 'EXPENSE').reduce((sum, row) => sum + Number(row.amount), 0)
+  const income = rows.filter(row => row.type === 'INCOME').reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100
+  const expenses = rows.filter(row => row.type === 'EXPENSE').reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100
   const active = filters.type || filters.categoryId || filters.from || filters.to || filters.search.trim()
   const period = filters.from || filters.to
     ? `${filters.from ? formatDate(filters.from) : 'First record'} – ${filters.to ? formatDate(filters.to) : 'Latest record'}`

@@ -10,8 +10,8 @@ import '../../../styles/finance-pages.css'
 
 export default function AllowancePage(){
  const [data,setData]=useState(null),[error,setError]=useState(''),[attempt,setAttempt]=useState(0)
- useEffect(()=>{const c=new AbortController();Promise.all([api.get('/allowance',{signal:c.signal}),api.get('/allowance/breakdown',{signal:c.signal})]).then(([a,b])=>!c.signal.aborted&&setData({allowance:a.data,breakdown:b.data})).catch(e=>!c.signal.aborted&&setError(e.message));return()=>c.abort()},[attempt])
- if(error)return <ErrorState title="Could not load daily allowance" onRetry={()=>setAttempt(v=>v+1)}>{error}</ErrorState>
+ useEffect(()=>{const c=new AbortController();api.get('/allowance',{signal:c.signal}).then(({data})=>!c.signal.aborted&&setData({allowance:data,breakdown:data.breakdown})).catch(e=>!c.signal.aborted&&setError(e.message));return()=>c.abort()},[attempt])
+ if(error)return <ErrorState title="Could not load daily allowance" onRetry={()=>{setError('');setAttempt(v=>v+1)}}>{error}</ErrorState>
  if(!data)return <Card><Loader label="Calculating daily allowance…"/></Card>
  const a=data.allowance,b=data.breakdown
  return <div className="finance-page"><div className="finance-header"><div><h1>Smart Daily Allowance</h1><p>Backend-calculated spending allowance for the remaining period.</p></div><Button variant="secondary" onClick={()=>location.assign('/budgets')}>Manage budgets</Button></div>

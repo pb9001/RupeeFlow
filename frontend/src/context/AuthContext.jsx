@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AuthContext } from '../hooks/useAuth'
 import * as authApi from '../services/authApi'
-import { closeSession, currentSessionId, observeSessionEnd, startSession } from '../services/api'
+import { closeSession, currentSessionId, observeSessionEnd, restoreBrowserSession, startSession } from '../services/api'
 
 const guest = { status: 'guest', user: null, profile: null, onboardingCompleted: null }
 
 export function AuthProvider({ children }) {
-  const [state, setState] = useState(() => currentSessionId() ? { ...guest, status: 'restoring' } : guest)
+  const [state, setState] = useState({ ...guest, status: 'restoring' })
 
   function load(id) {
     return authApi.loadAccount().then(account => {
@@ -18,14 +18,26 @@ export function AuthProvider({ children }) {
 
   function restore() {
     setState({ ...guest, status: 'restoring' })
-    return load(currentSessionId())
+    return restoreBrowserSession().then(id => {
+      if (id) return load(id)
+      setState(guest)
+    }).catch(error => setState({ ...guest, status: 'unavailable', message: error.message }))
   }
 
   useEffect(() => {
-    const stop = observeSessionEnd(notice => setState({ ...guest, notice }))
-    const id = currentSessionId()
-    if (id) void load(id)
-    return stop
+    let mounted = true
+    const stop = observeSessionEnd((notice, unavailable) => setState(unavailable
+      ? { ...guest, status: 'unavailable', message: notice } : { ...guest, notice }))
+    restoreBrowserSession().then(id => {
+      if (!mounted) return
+      if (id) void load(id)
+      else setState(guest)
+    }).catch(error => {
+      if (mounted) setState({ ...guest, status: 'unavailable', message: error.message })
+    })
+    const resume = event => { if (event.persisted) window.location.reload() }
+    window.addEventListener('pageshow', resume)
+    return () => { mounted = false; stop(); window.removeEventListener('pageshow', resume) }
   }, [])
 
   async function authenticate(method, fields, signal) {
@@ -42,7 +54,11 @@ export function AuthProvider({ children }) {
     setState(previous => previous.user?.id === userId && previous.user?.role === 'USER'
       ? { ...previous, profile, onboardingCompleted: profile?.onboardingCompleted ?? false } : previous)
   }, [userId])
-  return <AuthContext.Provider value={{ ...state, home, restore, updateProfile, logout: closeSession,
+  function updateAccount(user) {
+    setState(previous => previous.user?.id === user.id && previous.user.role === user.role
+      ? { ...previous, user } : previous)
+  }
+  return <AuthContext.Provider value={{ ...state, home, restore, updateProfile, updateAccount, logout: closeSession,
     login: (fields, signal) => authenticate(authApi.login, fields, signal),
     register: (fields, signal) => authenticate(authApi.register, fields, signal),
   }}>{children}</AuthContext.Provider>

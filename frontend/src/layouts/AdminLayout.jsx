@@ -1,86 +1,83 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { ChevronDown, LayoutDashboard, Users, Tags, ChartColumn, HeartPulse, UserRound, LogOut, PanelLeftClose, PanelLeftOpen, Menu, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, LayoutDashboard, Users, Tags, ChartColumn, HeartPulse, UserRound, LogOut, PanelLeftClose, PanelLeftOpen, Menu, X } from 'lucide-react'
 import { Logo } from '../components/common/Logo'
 import { ThemeToggle } from '../components/common/ThemeToggle'
 import { useAuth } from '../hooks/useAuth'
 import '../styles/admin.css'
 
 const links = [
-  ['dashboard', 'Dashboard', LayoutDashboard],
-  ['users', 'Manage Users', Users],
-  ['categories', 'Default Categories', Tags],
-  ['statistics', 'Platform Statistics', ChartColumn],
-  ['health', 'System Health', HeartPulse],
-  ['profile', 'My Profile', UserRound],
+  ['dashboard', 'Dashboard', LayoutDashboard], ['users', 'Manage users', Users],
+  ['categories', 'Default categories', Tags], ['statistics', 'Platform statistics', ChartColumn],
+  ['health', 'System health', HeartPulse], ['profile', 'My profile', UserRound],
 ]
 
-const titles = {
-  dashboard: 'Admin Dashboard',
-  users: 'Manage Users',
-  categories: 'Default Categories',
-  statistics: 'Platform Statistics',
-  health: 'System Health',
-  profile: 'My Profile',
-}
-
-function AdminNavigation({ compact = false, onSelect }) {
-  return <nav className="admin-nav" aria-label="Administration">
-    {links.map(([path, label, Icon]) => <NavLink key={path} to={`/admin/${path}`} onClick={onSelect} title={compact ? label : undefined}>
-      <Icon size={18} /><span>{label}</span>
-    </NavLink>)}
-  </nav>
+function Navigation({ compact, close }) {
+  return <nav className="admin-nav" aria-label="Administration">{links.map(([path, label, Icon]) =>
+    <NavLink key={path} to={'/admin/' + path} aria-label={label} title={compact ? label : undefined} onClick={close}>
+      <Icon size={18} />{!compact && label}
+    </NavLink>)}</nav>
 }
 
 export function AdminLayout() {
   const { user, logout } = useAuth()
   const { pathname } = useLocation()
   const [compact, setCompact] = useState(false)
-  const [drawer, setDrawer] = useState(false)
-  const popupId = useId()
+  const [revision, setRevision] = useState(0)
+  const drawer = useRef(null)
+  const popup = useRef(null)
   const main = useRef(null)
-  const segment = pathname.split('/').filter(Boolean)[1] || 'dashboard'
-  const initials = user.fullName.trim().split(/\s+/).slice(0, 2).map(part => [...part][0]).join('').toUpperCase()
+  const popupId = useId()
+  const title = links.find(([path]) => pathname.replace(/\/$/, '').endsWith('/' + path))?.[1]
+  const initials = user.fullName.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('')
 
   useEffect(() => {
+    drawer.current?.close()
     main.current?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
   }, [pathname])
 
-  const closeDrawer = () => setDrawer(false)
-  return <div className={`admin-workspace${compact ? ' admin-compact' : ''}`}>
+  useEffect(() => {
+    const desktop = matchMedia('(min-width: 851px)')
+    const resize = () => { if (desktop.matches) drawer.current?.close() }
+    desktop.addEventListener('change', resize)
+    return () => desktop.removeEventListener('change', resize)
+  }, [])
+
+  return <div className={'admin-workspace' + (compact ? ' admin-compact' : '')}>
     <a className="skip" href="#admin-main">Skip to content</a>
     <aside className="admin-sidebar">
-      <div className="admin-brand"><Link to="/admin/dashboard" aria-label="RupeeFlow administration"><Logo iconOnly={compact} /></Link>
-        {!compact && <div><strong>Administration Portal</strong><small>Every rupee matters.</small></div>}
-      </div>
-      <button className="admin-toggle" onClick={() => setCompact(value => !value)} aria-expanded={!compact}>
-        {compact ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
-        {!compact && <span>Collapse sidebar</span>}
+      <Link to="/admin/dashboard" className="admin-brand" aria-label="RupeeFlow admin dashboard">
+        <Logo iconOnly={compact} />{!compact && <small>Admin Workspace</small>}
+      </Link>
+      <Navigation compact={compact} />
+      <button className="admin-toggle" onClick={() => setCompact(!compact)} aria-expanded={!compact}
+        aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}>
+        {compact ? <PanelLeftOpen size={18} /> : <><PanelLeftClose size={18} />Collapse sidebar</>}
       </button>
-      <AdminNavigation compact={compact} onSelect={closeDrawer} />
-      <div className="admin-side-account"><span className="admin-avatar">{initials}</span>
-        {!compact && <span><b>{user.fullName}</b><small>{user.role}</small></span>}
-        <button onClick={() => void logout()} aria-label="Sign out"><LogOut size={17} /></button>
-      </div>
     </aside>
-
     <div className="admin-column">
       <header className="admin-top">
-        <div className="admin-mobile-title"><button className="admin-menu" onClick={() => setDrawer(true)} aria-label="Open administration menu"><Menu size={20} /></button><strong>{titles[segment]}</strong></div>
-        <strong className="admin-desktop-title">{titles[segment]}</strong>
-        <div className="admin-tools"><ThemeToggle compact /><button className="admin-account-trigger" popoverTarget={popupId}>
-          <span className="admin-avatar">{initials}</span><ChevronDown size={14} />
-        </button><nav id={popupId} popover="auto" className="admin-popover" aria-label="Administrator account">
-          <Link to="/admin/profile" onClick={() => document.getElementById(popupId)?.hidePopover()}>My Profile</Link>
-          <button onClick={() => void logout()}>Sign out</button>
-        </nav></div>
+        <button className="admin-menu" aria-label="Open navigation" onClick={() => drawer.current.showModal()}><Menu size={20} /></button>
+        <nav className="admin-crumb" aria-label="Breadcrumb"><Link to="/admin/dashboard">Workspace</Link><ChevronRight size={14}/><strong aria-current="page">{title}</strong></nav>
+        <div className="admin-tools"><ThemeToggle compact />
+          <button aria-label="Administrator account options" className="admin-account-trigger" popoverTarget={popupId}>
+            <span className="admin-avatar">{initials}</span><ChevronDown size={14} />
+          </button>
+          <nav className="admin-popover" aria-label="Account options" popover="auto" ref={popup} id={popupId}>
+            <strong>{user.fullName}</strong>
+            <Link to="/admin/profile" onClick={() => popup.current.hidePopover()}><UserRound size={16}/>My profile</Link>
+            <button onClick={logout}><LogOut size={16}/>Sign out</button>
+          </nav>
+        </div>
       </header>
-      <main id="admin-main" ref={main} tabIndex={-1}><Outlet /></main>
+      <main ref={main} tabIndex={-1} id="admin-main"><Outlet context={{ revision, invalidate: () => setRevision(n => n + 1) }} /></main>
     </div>
-
-    {drawer && <div className="admin-drawer-backdrop" onMouseDown={event => event.target === event.currentTarget && closeDrawer()}>
-      <aside className="admin-drawer"><div className="admin-drawer-heading"><Logo /><button onClick={closeDrawer} aria-label="Close administration menu"><X size={20} /></button></div><AdminNavigation onSelect={closeDrawer} /></aside>
-    </div>}
+    <dialog ref={drawer} className="admin-drawer" aria-label="Admin Workspace navigation"
+      onClick={event => { if (event.target === drawer.current && event.clientX >= drawer.current.getBoundingClientRect().right) drawer.current.close() }}>
+      <div className="admin-drawer-head"><div className="admin-brand"><Logo/><small>Admin Workspace</small></div>
+        <button aria-label="Close navigation" onClick={() => drawer.current.close()}><X size={18}/></button></div>
+      <Navigation close={() => drawer.current.close()} />
+    </dialog>
   </div>
 }

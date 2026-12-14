@@ -8,7 +8,7 @@ public class JwtService {
   if(secret==null||secret.length()<32) throw new IllegalStateException("JWT_SECRET must be at least 32 characters");
   this.key=Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));this.accessMinutes=accessMinutes;
  }
- public String generateAccessToken(String email,String role,Long userId){Date now=new Date();Date exp=new Date(now.getTime()+accessMinutes*60000);return Jwts.builder().subject(email).claim("role","ROLE_"+role).claim("uid",userId).issuedAt(now).expiration(exp).signWith(key).compact();}
- public Jws<Claims> parse(String token){return Jwts.parser().verifyWith(key).build().parseSignedClaims(token);}
+ public String generateAccessToken(String email,String role,Long userId,Long sessionId){Date now=new Date();Date exp=new Date(now.getTime()+accessMinutes*60000);return Jwts.builder().subject(email).claim("role","ROLE_"+role).claim("uid",userId).claim("sid",sessionId).issuedAt(now).expiration(exp).signWith(key,Jwts.SIG.HS256).compact();}
+ public Jws<Claims> parse(String token){var signed=Jwts.parser().verifyWith(key).build().parseSignedClaims(token);if(!"HS256".equals(signed.getHeader().getAlgorithm()))throw new UnsupportedJwtException("Unexpected signing algorithm");return signed;}
  public long getAccessMinutes(){return accessMinutes;}
 }

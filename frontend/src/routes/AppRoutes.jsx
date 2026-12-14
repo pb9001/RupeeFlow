@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { Loader } from '../components/common/Loader'
 import { PublicLayout } from '../layouts/PublicLayout'
 import { LandingPage } from '../pages/public/LandingPage'
@@ -100,20 +100,21 @@ export function AppRoutes() {
           <Route path="settings" element={<Suspense fallback={<Loader />}><SettingsPage /></Suspense>} />
         </Route>
       </Route>
+      <Route element={<RequireRole role="ADMIN" />}>
+        <Route path="admin/*" element={<Navigate to="/admin/dashboard" replace />} />
+        <Route element={<Suspense fallback={<Loader />}><AdminLayout /></Suspense>}>
+          <Route path="admin/dashboard" element={<Suspense fallback={<Loader />}><AdminDashboardPage /></Suspense>} />
+          <Route path="admin/users" element={<Suspense fallback={<Loader />}><AdminUsersPage /></Suspense>} />
+          <Route path="admin/categories" element={<Suspense fallback={<Loader />}><AdminCategoriesPage /></Suspense>} />
+          <Route path="admin/statistics" element={<Suspense fallback={<Loader />}><AdminStatisticsPage /></Suspense>} />
+          <Route path="admin/health" element={<Suspense fallback={<Loader />}><AdminHealthPage /></Suspense>} />
+          <Route path="admin/profile" element={<Suspense fallback={<Loader />}><AdminProfilePage /></Suspense>} />
+        </Route>
+      </Route>
       <Route element={<AuthLayout />}>
         <Route element={<GuestOnly />}>
           {[['login', 'login'], ['register', 'register'], ['forgot-password', 'forgot'], ['reset-password', 'reset']].map(([path, mode]) =>
             <Route key={path} path={path} element={<AuthForm key={mode} mode={mode} />} />)}
-        </Route>
-        <Route element={<RequireRole role="ADMIN" />}>
-          <Route element={<Suspense fallback={<Loader />}><AdminLayout /></Suspense>}>
-            <Route path="admin/dashboard" element={<Suspense fallback={<Loader />}><AdminDashboardPage /></Suspense>} />
-            <Route path="admin/users" element={<Suspense fallback={<Loader />}><AdminUsersPage /></Suspense>} />
-            <Route path="admin/categories" element={<Suspense fallback={<Loader />}><AdminCategoriesPage /></Suspense>} />
-            <Route path="admin/statistics" element={<Suspense fallback={<Loader />}><AdminStatisticsPage /></Suspense>} />
-            <Route path="admin/health" element={<Suspense fallback={<Loader />}><AdminHealthPage /></Suspense>} />
-            <Route path="admin/profile" element={<Suspense fallback={<Loader />}><AdminProfilePage /></Suspense>} />
-          </Route>
         </Route>
         <Route path="403" element={<AccountPage page="forbidden" />} />
       </Route>

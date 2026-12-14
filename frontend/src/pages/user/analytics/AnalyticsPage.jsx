@@ -11,7 +11,7 @@ import '../../../styles/finance-pages.css'
 export default function AnalyticsPage(){
  const [data,setData]=useState(null),[error,setError]=useState(''),[attempt,setAttempt]=useState(0)
  useEffect(()=>{const c=new AbortController();Promise.all([getAnalyticsOverview(),getMonthly(c.signal),getAnalyticsCategories(c.signal),getInsights(c.signal)]).then(([overview,monthly,categories,insights])=>!c.signal.aborted&&setData({overview,monthly,categories,insights})).catch(e=>!c.signal.aborted&&setError(e.message));return()=>c.abort()},[attempt])
- if(error)return <ErrorState title="Could not load analytics" onRetry={()=>setAttempt(v=>v+1)}>{error}</ErrorState>
+ if(error)return <ErrorState title="Could not load analytics" onRetry={()=>{setError('');setAttempt(v=>v+1)}}>{error}</ErrorState>
  if(!data)return <Card><Loader label="Loading analytics…"/></Card>
  const o=data.overview
  return <div className="finance-page"><div className="finance-header"><div><h1>Financial Analytics</h1><p>Backend-calculated trends and rule-based insights.</p></div></div>

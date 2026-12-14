@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/browser/login"
+method: POST
+headers:
+  Content-Type: application/json
+  X-RupeeFlow-Session: "1"
+body:
+  type: text
+  content: '{"email":"{{exampleEmail}}","password":"{{examplePassword}}"}'
+order: 2100

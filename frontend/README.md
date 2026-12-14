@@ -6,7 +6,10 @@ Run `npm run dev -- --port 5173 --strictPort` from this directory and open `http
 
 Registration signs the new USER in. The frontend reads the account role from `/users/me` and USER onboarding status from `/profile`. The backend enforces API authorization.
 
-Access and rotating refresh tokens arrive in JSON. Both stay in memory for the current tab. Reloading the document or opening a new tab requires signing in again. Sign out while connected to revoke the current refresh token on the server.
+Browser authentication stores access tokens only in frontend memory. The rotating refresh secret is sent through the HttpOnly `rf_refresh` cookie and is not exposed to JavaScript or browser storage.
+Protected pages restore the browser session through `/api/auth/browser/refresh`. A valid refresh session survives page reload and browser reopening until refresh expiry or revocation.
+Multiple tabs coordinate login/logout through `BroadcastChannel`; raw authentication tokens are never broadcast.
+The JSON login/register/refresh/logout contract remains available for Postman and does not expose browser cookies.
 
 Password reset requests display a generic acknowledgement. Email delivery is pending configuration, so end-to-end recovery remains pending. The reset form accepts a privately supplied token and sends it in the request body.
 

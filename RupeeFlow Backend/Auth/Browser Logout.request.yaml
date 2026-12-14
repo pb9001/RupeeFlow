@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/browser/logout"
+method: POST
+headers:
+  X-RupeeFlow-Session: "1"
+order: 4100

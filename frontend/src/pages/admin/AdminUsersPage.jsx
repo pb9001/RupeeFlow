@@ -1,33 +1,55 @@
-import { useEffect, useRef, useState } from 'react'
-import { Search,Shield,UserRound } from 'lucide-react'
-import toast from 'react-hot-toast'
-import { Card } from '../../components/common/Card'
+import { useState } from 'react'
+import { Shield, Search } from 'lucide-react'
 import { Button } from '../../components/common/Button'
-import { Input } from '../../components/forms/Input'
-import { Select } from '../../components/forms/Select'
-import { Loader } from '../../components/common/Loader'
-import { ErrorState } from '../../components/common/ErrorState'
+import { Card } from '../../components/common/Card'
 import { EmptyState } from '../../components/common/EmptyState'
 import { ConfirmDialog } from '../../components/common/ConfirmDialog'
-import { getAdminUsers,setAdminUserStatus } from '../../services/adminApi'
+import { Input } from '../../components/forms/Input'
+import { Select } from '../../components/forms/Select'
 import { useAuth } from '../../hooks/useAuth'
+import { useAdminMutation } from '../../hooks/useAdminMutation'
+import { getAdminUsers, setAdminUserStatus } from '../../services/adminApi'
+import { AdminRead, Heading } from './AdminPanels'
 
-export default function AdminUsersPage(){
- const {user}=useAuth()
- const [rows,setRows]=useState(null),[error,setError]=useState(''),[attempt,setAttempt]=useState(0)
- const [search,setSearch]=useState(''),[status,setStatus]=useState(''),[role,setRole]=useState('')
- const [target,setTarget]=useState(null),[busy,setBusy]=useState(false),[pendingStatus,setPendingStatus]=useState('INACTIVE')
- const lock=useRef(false)
- useEffect(()=>{let live=true;getAdminUsers().then(r=>live&&setRows(r)).catch(f=>live&&setError(f.message));return()=>{live=false}},[attempt])
- const refresh=()=>{setRows(null);setError('');setAttempt(v=>v+1)}
- async function mutate(){if(!target||lock.current)return;if(target.id===user.id){setError('Your own administrator account cannot be changed here.');setTarget(null);return}lock.current=true;setBusy(true);setError('');try{await setAdminUserStatus(target.id,pendingStatus);toast.success(`Account ${pendingStatus.toLowerCase()}.`);setTarget(null);refresh()}catch(f){setError(f.message)}finally{lock.current=false;setBusy(false)}}
- const visible=(rows||[]).filter(r=>(r.fullName+' '+r.email).toLowerCase().includes(search.trim().toLowerCase())&&(!status||r.status===status)&&(!role||r.role===role))
- if(error&&!rows&&!target)return <ErrorState title="Could not load accounts" onRetry={refresh}>{error}</ErrorState>
- if(!rows&&!error)return <Card><Loader label="Loading accounts…"/></Card>
- return <div className="admin-page"><div className="admin-heading"><div><h1>Manage Users</h1><p>Review and activate or deactivate platform accounts.</p></div></div>
- <Card className="admin-toolbar"><div className="admin-search"><Input label="Search users" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or email"/><Search size={17}/></div><Select label="Status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">All statuses</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></Select><Select label="Role" value={role} onChange={e=>setRole(e.target.value)}><option value="">All roles</option><option value="USER">USER</option><option value="ADMIN">ADMIN</option></Select></Card>
- {visible.length?<><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Account</th><th>Email</th><th>Role</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{visible.map(r=><tr key={r.id}><td><strong>{r.fullName}</strong></td><td>{r.email}</td><td><span className="admin-role">{r.role==='ADMIN'?<Shield size={14}/>:<UserRound size={14}/>} {r.role}</span></td><td><span className={`admin-status ${r.status==='ACTIVE'?'active':'inactive'}`}>{r.status}</span></td><td>{r.id!==user.id&&r.role==='USER'?<Button variant="secondary" onClick={()=>{setTarget(r);setPendingStatus(r.status==='ACTIVE'?'INACTIVE':'ACTIVE')}}>{r.status==='ACTIVE'?'Deactivate':'Activate'}</Button>:<small className="admin-protected">Protected</small>}</td></tr>)}</tbody></table></div><div className="admin-cards">{visible.map(r=><Card key={r.id}><h2>{r.fullName}</h2><p>{r.email}</p><div className="admin-card-meta"><span>{r.role}</span><span className={`admin-status ${r.status==='ACTIVE'?'active':'inactive'}`}>{r.status}</span></div>{r.id!==user.id&&r.role==='USER'&&<Button variant="secondary" onClick={()=>{setTarget(r);setPendingStatus(r.status==='ACTIVE'?'INACTIVE':'ACTIVE')}}>{r.status==='ACTIVE'?'Deactivate':'Activate'}</Button>}</Card>)}</div></>:<Card><EmptyState title="No accounts found">Try changing the search or filters.</EmptyState></Card>}
- {error&&<p className="form-alert" role="alert">{error}</p>}
- {target&&<ConfirmDialog open title={`${pendingStatus==='ACTIVE'?'Activate':'Deactivate'} account?`} confirmLabel={busy?'Saving…':pendingStatus==='ACTIVE'?'Activate':'Deactivate'} onCancel={()=>{if(!busy)setTarget(null)}} onConfirm={mutate}>{pendingStatus==='INACTIVE'?'Deactivating':'Activating'} <strong>{target.fullName}</strong>? This changes account status only. Individual financial records remain untouched.</ConfirmDialog>}
- </div>
+export default function AdminUsersPage() {
+  const { user } = useAuth()
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState('')
+  const [role, setRole] = useState('')
+  const [target, setTarget] = useState(null)
+  const action = useAdminMutation()
+  const activate = target?.status === 'INACTIVE'
+  const verb = activate ? 'Activate' : 'Deactivate'
+  function confirm() {
+    if (!target || target.id === user.id || target.role !== 'USER') return
+    action.submit(() => setAdminUserStatus(target.id, activate ? 'ACTIVE' : 'INACTIVE'),
+      activate ? 'Account activated.' : 'Account deactivated.', () => setTarget(null))
+  }
+  return <div className="admin-page"><Heading title="Manage users">Review platform accounts and manage access.</Heading>
+    <Card className="admin-toolbar"><div className="admin-search"><Input label="Search accounts" placeholder="Name or email" value={search} onChange={e => setSearch(e.target.value)}/><Search size={16}/></div>
+      <Select label="Role" value={role} onChange={e => setRole(e.target.value)}><option value="">All roles</option><option value="ADMIN">Administrator</option><option value="USER">User</option></Select>
+      <Select label="Status" value={status} onChange={e => setStatus(e.target.value)}><option value="">All statuses</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></Select>
+    </Card>
+    <AdminRead read={getAdminUsers} label="accounts">{rows => {
+      const query = search.trim().toLowerCase()
+      const visible = rows.filter(row => (!role || row.role === role) && (!status || row.status === status) &&
+        (row.fullName + ' ' + row.email).toLowerCase().includes(query))
+      return <Card className="admin-directory"><div className="admin-panel-heading"><h2>Account directory</h2><small>{visible.length} of {rows.length}</small></div>
+        {visible.length ? <table className="admin-table"><thead><tr><th>Account</th><th>Role</th><th>Status</th><th>Access</th></tr></thead>
+          <tbody>{visible.map(row => <tr key={row.id}>
+            <th scope="row"><strong>{row.fullName}</strong><small>{row.email}</small></th>
+            <td><span className="admin-role">{row.role === 'ADMIN' && <Shield size={13}/>} {row.role === 'ADMIN' ? 'Administrator' : 'User'}</span></td>
+            <td><span className={'admin-status ' + row.status.toLowerCase()}>{row.status === 'ACTIVE' ? 'Active' : 'Inactive'}</span></td>
+            <td>{row.role === 'USER' && row.id !== user.id
+              ? <Button variant="secondary" onClick={() => { action.clear(); setTarget(row) }}>{row.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}</Button>
+              : <small>Protected</small>}</td></tr>)}</tbody></table>
+          : <EmptyState title="No matching accounts">Try another name, email or filter.</EmptyState>}
+      </Card>
+    }}</AdminRead>
+    {target && <ConfirmDialog open busy={action.busy} title={verb + ' account?'} confirmLabel={action.busy ? 'Saving…' : verb}
+      onCancel={() => { if (!action.busy) setTarget(null) }} onConfirm={confirm}>
+      {activate ? 'Restore access for ' : 'Suspend access for '}<strong>{target.fullName}</strong>?
+      {action.error && <span className="admin-error" role="alert">{action.error.message}</span>}
+    </ConfirmDialog>}
+  </div>
 }

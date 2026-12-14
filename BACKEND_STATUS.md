@@ -16,7 +16,7 @@
 
 ## Test result
 
-On December 12, 2026, `.\mvnw.cmd clean test` completed successfully from `backend` using Java 21.0.13.1. All 14 tests passed, with zero failures, errors or skips. This includes the nine existing tests and five new tests. Integration tests used isolated H2 databases.
+On December 14, 2026, `.\mvnw.cmd test` completed successfully from `backend` using Java 21.0.13.1. All 21 tests passed, with zero failures, errors or skips. Integration tests use isolated H2 databases.
 
 The team reports 410/410 passing Postman assertions combined across the latest successful folder runs against MySQL. The total aggregates multiple runs. The authentication sanity check occasionally fails on the first run and passes on rerun. Its cause remains unconfirmed.
 

@@ -21,12 +21,13 @@ import static org.junit.jupiter.api.Assertions.*;
  "spring.datasource.url=jdbc:h2:mem:qa;MODE=MySQL;NON_KEYWORDS=VALUE,MONTH,YEAR",
  "spring.datasource.driver-class-name=org.h2.Driver","spring.datasource.username=sa",
  "spring.datasource.password=","spring.jpa.hibernate.ddl-auto=create-drop","spring.jpa.open-in-view=false",
- "rupeeflow.jwt.secret=0123456789abcdef0123456789abcdef"})
+ "rupeeflow.jwt.secret=0123456789abcdef0123456789abcdef","rupeeflow.browser.secure=true"})
 class BackendQaTests {
  @LocalServerPort int port;
  @Autowired ObjectMapper json;
  @Autowired ReminderScheduler scheduler;
  @Autowired UserRepository users;
+ @Autowired org.springframework.security.crypto.password.PasswordEncoder encoder;
  @Autowired com.rupeeflow.backend.repository.CategoryRepository categories;
  @Autowired com.rupeeflow.backend.repository.RefreshTokenRepository refreshTokens;
  @Autowired PasswordResetTokenRepository resets;
@@ -68,8 +69,186 @@ class BackendQaTests {
   call("POST","auth/logout",jwt,refresh(rotated),204);
   post("auth/refresh",null,refresh(rotated),401);
   post("auth/refresh",null,Map.of("refreshToken","invalid"),401);
+  get("users/me",jwt,401);
+  jwt=post("auth/login",null,account(owner),200).get("accessToken").asString();
   call("PATCH","auth/password",jwt,Map.of("currentPassword",password,"newPassword",password+"1"),204);
   post("auth/login",null,Map.of("email",owner,"password",password),401);
+ }
+
+
+ @Test void protectedAdministratorsAndRevokedSessions() throws Exception {
+  String adminEmail=email(), secondAdminEmail=email(), memberEmail=email();
+  register(adminEmail);
+  var admin=users.findByEmailIgnoreCase(adminEmail).orElseThrow();
+  admin.setRole(com.rupeeflow.backend.enums.Role.ADMIN);
+  users.save(admin);
+  String administrator=post("auth/login",null,account(adminEmail),200).get("accessToken").asString();
+  register(secondAdminEmail);
+  var secondAdmin=users.findByEmailIgnoreCase(secondAdminEmail).orElseThrow();
+  secondAdmin.setRole(com.rupeeflow.backend.enums.Role.ADMIN);
+  users.save(secondAdmin);
+  String secondAdministrator=post("auth/login",null,account(secondAdminEmail),200).get("accessToken").asString();
+  var fields=new HashMap<>(account(memberEmail));
+  fields.put("role","ADMIN");
+  fields.put("status","INACTIVE");
+  var member=post("auth/register",null,fields,201);
+  String token=member.get("accessToken").asString();
+  var me=get("users/me",token,200);
+  assertEquals("USER",me.get("role").asString());
+  assertEquals("ACTIVE",me.get("status").asString());
+  String status="admin/users/"+me.get("id").asLong()+"/status?status=";
+  call("PATCH",status+"INACTIVE",token,null,403);
+  call("PATCH","admin/users/"+admin.getId()+"/status?status=INACTIVE",administrator,null,403);
+  call("PATCH","admin/users/"+secondAdmin.getId()+"/status?status=INACTIVE",administrator,null,403);
+  call("PATCH","admin/users/"+admin.getId()+"/status?status=INACTIVE",secondAdministrator,null,403);
+  call("DELETE","users/me",administrator,null,403);
+  call("PUT","users/me",token,Map.of("fullName","Changed","email",email()),400);
+  assertEquals(memberEmail,get("users/me",token,200).get("email").asString());
+  var profileFields=new HashMap<String,Object>(Map.of("fullName","Changed","email",memberEmail));
+  profileFields.put("role","ADMIN");
+  profileFields.put("status","INACTIVE");
+  var profile=json.readTree(call("PUT","users/me",token,profileFields,200).body());
+  assertEquals("USER",profile.get("role").asString());
+  assertEquals("ACTIVE",profile.get("status").asString());
+  call("PATCH",status+"INACTIVE",administrator,null,200);
+  get("users/me",token,401);
+  post("auth/refresh",null,refresh(member),401);
+  post("auth/login",null,account(memberEmail),401);
+  call("PATCH",status+"ACTIVE",administrator,null,200);
+  get("users/me",token,401);
+  post("auth/refresh",null,refresh(member),401);
+  var fresh=post("auth/login",null,account(memberEmail),200);
+  String access=fresh.get("accessToken").asString();
+  var passwordUser=users.findByEmailIgnoreCase(memberEmail).orElseThrow();
+  assertFalse(password.equals(passwordUser.getPasswordHash()));
+  assertTrue(encoder.matches(password,passwordUser.getPasswordHash()));
+  call("PATCH","users/me/password",access,Map.of("currentPassword","wrong","newPassword",password+"2"),400);
+  call("PATCH","users/me/password",access,Map.of("currentPassword",password,"newPassword",password+"2"),204);
+  passwordUser=users.findByEmailIgnoreCase(memberEmail).orElseThrow();
+  assertTrue(encoder.matches(password+"2",passwordUser.getPasswordHash()));
+  assertFalse(encoder.matches(password,passwordUser.getPasswordHash()));
+  get("users/me",access,401);
+  post("auth/refresh",null,refresh(fresh),401);
+ }
+
+ @Test void adminCategoriesMetricsAndConcurrentDeactivation() throws Exception {
+  String address=email();
+  register(address);
+  var admin=users.findByEmailIgnoreCase(address).orElseThrow();
+  admin.setRole(com.rupeeflow.backend.enums.Role.ADMIN);
+  users.save(admin);
+  String jwt=post("auth/login",null,account(address),200).get("accessToken").asString();
+  var member=register(email());
+  String userToken=member.get("accessToken").asString();
+  get("transactions",jwt,403);
+  long baseline=get("admin/dashboard",jwt,200).get("defaultCategories").asLong();
+  var fields=new HashMap<String,Object>(Map.of("name","Fixture "+UUID.randomUUID(),"type","EXPENSE","color","#13AA77","icon","wallet","active",true));
+  var cat=post("admin/categories",jwt,fields,201);
+  String route="admin/categories/"+cat.get("id").asLong();
+  post("admin/categories",jwt,fields,409);
+  fields.put("name","Edited "+UUID.randomUUID());
+  call("PUT",route,jwt,fields,200);
+  assertEquals(baseline+1,get("admin/statistics",jwt,200).get("defaultCategories").asLong());
+  var tx=Map.of("categoryId",cat.get("id").asLong(),"description","Archived choice","amount",5,"transactionDate",LocalDate.now().toString(),"type","EXPENSE");
+  long transaction=post("transactions",userToken,tx,201).get("id").asLong();
+  call("DELETE",route,jwt,null,204);
+  assertEquals(baseline,get("admin/dashboard",jwt,200).get("defaultCategories").asLong());
+  assertEquals(fields.get("name"),get("transactions/"+transaction,userToken,200).get("categoryName").asString());
+  get("admin/health",jwt,200);
+  long memberId=get("users/me",userToken,200).get("id").asLong();
+  var request=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/auth/refresh"))
+   .header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(refresh(member)))).build();
+  var rotation=client.sendAsync(request,HttpResponse.BodyHandlers.ofByteArray());
+  String status="admin/users/"+memberId+"/status?status=";
+  call("PATCH",status+"INACTIVE",jwt,null,200);
+  var response=rotation.get();
+  assertTrue(response.statusCode()==200 || response.statusCode()==401);
+  call("PATCH",status+"ACTIVE",jwt,null,200);
+  get("users/me",userToken,401);
+  if(response.statusCode()==200){
+   var replacement=json.readTree(response.body());
+   get("users/me",replacement.get("accessToken").asString(),401);
+   post("auth/refresh",null,refresh(replacement),401);
+  }
+ }
+
+ @Test void concurrentRotationIssuesOneReplacement() throws Exception {
+  var initial=register(email());
+  var request=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/auth/refresh"))
+    .header("Content-Type","application/json")
+    .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(refresh(initial)))).build();
+  var first=client.sendAsync(request,HttpResponse.BodyHandlers.discarding());
+  var second=client.sendAsync(request,HttpResponse.BodyHandlers.discarding());
+  assertEquals(Set.of(200,401),Set.of(first.get().statusCode(),second.get().statusCode()));
+ }
+
+ @Test void browserLogoutDuringRefreshInvalidatesReplacement() throws Exception {
+  String endpoint="http://localhost:"+port+"/api/auth/browser/";
+  var registration=HttpRequest.newBuilder(URI.create(endpoint+"register"))
+   .header("Content-Type","application/json").header("Origin","http://localhost:5173")
+   .header("X-RupeeFlow-Session","1")
+   .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(account(email())))).build();
+  var registered=client.send(registration,HttpResponse.BodyHandlers.ofByteArray());
+  assertEquals(201,registered.statusCode());
+  var cookie=registered.headers().firstValue("Set-Cookie").orElseThrow();
+   var sessionId=json.readTree(registered.body()).get("sessionId").asLong();
+  var refreshRequest=HttpRequest.newBuilder(URI.create(endpoint+"refresh"))
+   .header("Origin","http://localhost:5173").header("X-RupeeFlow-Session","1")
+   .header("Cookie",cookie.split(";")[0]).POST(HttpRequest.BodyPublishers.noBody()).build();
+  var rotation=client.sendAsync(refreshRequest,HttpResponse.BodyHandlers.ofByteArray());
+   var logoutRequest=HttpRequest.newBuilder(URI.create(endpoint+"logout?sessionId="+sessionId))
+   .header("Origin","http://localhost:5173").header("X-RupeeFlow-Session","1")
+   .header("Cookie",cookie.split(";")[0]).POST(HttpRequest.BodyPublishers.noBody()).build();
+  var logout=client.sendAsync(logoutRequest,HttpResponse.BodyHandlers.discarding());
+  var refreshResponse=rotation.get();
+  logout.get();
+  assertTrue(refreshResponse.statusCode()==200 || refreshResponse.statusCode()==401);
+  if(refreshResponse.statusCode()==200){
+   var replacement=json.readTree(refreshResponse.body());
+   var replacementCookie=refreshResponse.headers().firstValue("Set-Cookie").orElseThrow();
+   var invalid=HttpRequest.newBuilder(URI.create(endpoint+"refresh"))
+    .header("Origin","http://localhost:5173").header("X-RupeeFlow-Session","1")
+    .header("Cookie",replacementCookie.split(";")[0]).POST(HttpRequest.BodyPublishers.noBody()).build();
+   assertEquals(401,client.send(invalid,HttpResponse.BodyHandlers.discarding()).statusCode());
+   assertEquals(401,get("users/me",replacement.get("accessToken").asString(),401).get("status").asInt());
+  }
+ }
+
+ @Test void browserCookieAndOriginPolicy() throws Exception {
+  String endpoint="http://localhost:"+port+"/api/auth/browser/";
+  var request=HttpRequest.newBuilder(URI.create(endpoint+"register")).header("Content-Type","application/json")
+    .header("Origin","http://localhost:5173").header("X-RupeeFlow-Session","1")
+    .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(account(email())))).build();
+  var response=client.send(request,HttpResponse.BodyHandlers.ofByteArray());
+  assertEquals(201,response.statusCode());
+  assertFalse(json.readTree(response.body()).has("refreshToken"));
+  var cookie=response.headers().firstValue("Set-Cookie").orElseThrow();
+  for(String flag:List.of("HttpOnly","Secure","SameSite=Strict","Path=/api/auth/browser","Max-Age="))
+   assertTrue(cookie.contains(flag));
+  var denied=HttpRequest.newBuilder(URI.create(endpoint+"refresh")).header("Origin","https://untrusted.invalid")
+    .header("X-RupeeFlow-Session","1").header("Cookie",cookie.split(";")[0])
+    .POST(HttpRequest.BodyPublishers.noBody()).build();
+  assertEquals(403,client.send(denied,HttpResponse.BodyHandlers.discarding()).statusCode());
+  var simple=HttpRequest.newBuilder(URI.create(endpoint+"refresh")).header("Cookie",cookie.split(";")[0])
+    .POST(HttpRequest.BodyPublishers.noBody()).build();
+  assertEquals(403,client.send(simple,HttpResponse.BodyHandlers.discarding()).statusCode());
+  var preflight=HttpRequest.newBuilder(URI.create(endpoint+"refresh")).header("Origin","http://localhost:5173")
+    .header("Access-Control-Request-Method","POST").header("Access-Control-Request-Headers","X-RupeeFlow-Session")
+    .method("OPTIONS",HttpRequest.BodyPublishers.noBody()).build();
+  var options=client.send(preflight,HttpResponse.BodyHandlers.discarding());
+  assertEquals("http://localhost:5173",options.headers().firstValue("access-control-allow-origin").orElseThrow());
+  assertEquals("true",options.headers().firstValue("access-control-allow-credentials").orElseThrow());
+  var valid=HttpRequest.newBuilder(URI.create(endpoint+"refresh")).header("Origin","http://localhost:5173")
+    .header("X-RupeeFlow-Session","1").header("Cookie",cookie.split(";")[0])
+    .POST(HttpRequest.BodyPublishers.noBody()).build();
+  var rotated=client.send(valid,HttpResponse.BodyHandlers.ofByteArray());
+  assertEquals(200,rotated.statusCode());
+  assertEquals(401,client.send(valid,HttpResponse.BodyHandlers.discarding()).statusCode());
+  var logout=HttpRequest.newBuilder(URI.create(endpoint+"logout")).header("X-RupeeFlow-Session","1")
+    .header("Cookie",rotated.headers().firstValue("Set-Cookie").orElseThrow().split(";")[0])
+    .POST(HttpRequest.BodyPublishers.noBody()).build();
+  assertTrue(client.send(logout,HttpResponse.BodyHandlers.discarding()).headers().firstValue("Set-Cookie").orElseThrow().contains("Max-Age=0"));
+  get("users/me",json.readTree(rotated.body()).get("accessToken").asString(),401);
  }
 
  @Test void recoveryLifecycle()throws Exception {
@@ -176,6 +355,53 @@ class BackendQaTests {
    assertEquals("Asia/Kolkata",schedule.zone());
    assertEquals("0 0 9 * * *",schedule.cron());
   }
+ }
+
+ @Test void financeWorkflowBalancesAndReportContents() throws Exception {
+  String jwt=register(email()).get("accessToken").asString();
+  String date=LocalDate.now().toString();
+  call("PUT","profile",jwt,Map.of("occupation","STUDENT","currency","INR","onboardingCompleted",true),200);
+  post("income-sources",jwt,Map.of("sourceName","Expected only","expectedAmount",10000,"frequency","MONTHLY","primary",true,"active",true),201);
+  long income=post("categories",jwt,Map.of("name","Income","type","INCOME","active",true),201).get("id").asLong();
+  long expense=post("categories",jwt,Map.of("name","Expense","type","EXPENSE","active",true),201).get("id").asLong();
+  post("transactions",jwt,Map.of("categoryId",income,"type","INCOME","amount","100.25","description","Recorded income","transactionDate",date),201);
+  post("transactions",jwt,Map.of("categoryId",expense,"type","EXPENSE","amount","10.25","description","=Safe test","transactionDate",date),201);
+  var goal=post("savings-goals",jwt,Map.of("name","Reserve","targetAmount",20),201);
+  String contributions="savings-goals/"+goal.get("id").asLong()+"/contributions";
+  var contribution=post(contributions,jwt,Map.of("amount",20,"contributionDate",date),201);
+  post("budgets",jwt,Map.of("name","Overall","limitAmount",50,"startDate",date,"endDate",date,"warningPercentage",80),201);
+  post("budgets",jwt,Map.of("name","Food","categoryId",expense,"limitAmount",30,"startDate",date,"endDate",date,"warningPercentage",80),201);
+  assertEquals(39.75,get("allowance",jwt,200).get("remainingBudget").asDouble(),0.001);
+  var bill=post("bills",jwt,Map.of("name","Bill","categoryId",expense,"amount",5,"frequency","MONTHLY","nextDueDate",date,"active",true),201);
+  String payments="bills/"+bill.get("id").asLong()+"/payments";
+  post(payments,jwt,Map.of("dueDate",date),200);
+  post(payments,jwt,Map.of("dueDate",date),409);
+  var totals=get("dashboard/summary",jwt,200);
+  assertEquals(100.25,totals.get("totalIncome").asDouble(),0.001);
+  assertEquals(15.25,totals.get("totalExpenses").asDouble(),0.001);
+  assertEquals(20,totals.get("allocatedSavings").asInt());
+  assertEquals(65,totals.get("availableSpendingBalance").asInt());
+  assertEquals(1,get(contributions,jwt,200).size());
+  call("DELETE",contributions+"/"+contribution.get("id").asLong(),jwt,null,204);
+  for(String type:List.of("INCREASING","REVERSE","FIXED","CUSTOM")){
+   var challenge=post("challenges",jwt,Map.of("name",type,"challengeType",type,"startDate",date,"durationDays",2,"baseAmount",5,"stepAmount",1,"targetAmount",5),201);
+   String path="challenges/"+challenge.get("id").asLong();
+   var entry=post(path+"/entries",jwt,Map.of("dayNumber",1,"savingDate",date,"savedAmount",5),200);
+   assertEquals("COMPLETED",get(path,jwt,200).get("status").asString());
+   call("DELETE",path+"/entries/"+entry.get("id").asLong(),jwt,null,204);
+   assertEquals("ACTIVE",get(path,jwt,200).get("status").asString());
+  }
+  String range="?from="+date+"&to="+date;
+  var csv=call("GET","reports/csv"+range,jwt,null,200);
+  assertTrue(csv.headers().firstValue("content-disposition").orElseThrow().contains(".csv"));
+  assertTrue(new String(csv.body(),java.nio.charset.StandardCharsets.UTF_8).contains("'=Safe test"));
+  var pdf=call("GET","reports/pdf"+range,jwt,null,200);
+  var reader=new com.lowagie.text.pdf.PdfReader(pdf.body());
+  try {
+   String content=new com.lowagie.text.pdf.parser.PdfTextExtractor(reader).getTextFromPage(1).replaceAll("\\s+"," ");
+   for(String expected:List.of("RupeeFlow Financial Report","Recorded income","100.25","10.25"))
+    assertTrue(content.contains(expected),content);
+  } finally {reader.close();}
  }
 
  @Test void financialReadsAndReminders()throws Exception {

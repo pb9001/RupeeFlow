@@ -29,6 +29,27 @@ Invalid login credentials and rejected refresh tokens return 401. Security error
 Authenticated logout returns 204 and revokes only the caller's matching refresh token.
 Forgot-password returns 200 with a generic JSON `message` for both known and unknown addresses. Email delivery still requires configuration.
 
+## Browser authentication
+
+Browser clients use the following cookie-authenticated endpoints:
+
+| Method | Endpoint |
+|---|---|
+| POST | `/auth/browser/register` |
+| POST | `/auth/browser/login` |
+| POST | `/auth/browser/refresh` |
+| POST | `/auth/browser/logout` |
+
+Browser requests must include `X-RupeeFlow-Session: 1`, `Content-Type` where applicable, and a configured trusted origin. Browser responses set an HttpOnly `rf_refresh` cookie scoped to `/api/auth/browser`; they do not include the raw refresh token in JSON.
+
+Set `TRUSTED_FRONTEND_ORIGIN` to the exact frontend origin and `BROWSER_COOKIE_SECURE=true` only for HTTPS production. Use `false` for local HTTP development. The cookie uses `SameSite=Strict` and is cleared by logout.
+
+## JSON authentication contract
+
+Postman and other non-browser clients continue to use `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh` and `POST /api/auth/logout`.
+Successful JSON login/register/refresh responses contain `accessToken`, `refreshToken`, `tokenType` and `expiresInMinutes`. The refresh token remains a JSON request field for Postman.
+Browser JavaScript must use the browser endpoints instead and must not read or persist refresh tokens.
+
 Successful participant settlement returns 201 with `id`, `splitId`, `participantId`, `transactionId`, `amount`, `settlementDate` and `remaining`.
 Amounts must be positive, have at most two decimal places and fit within the unpaid share. A repeat payment with the same participant, date, amount and note returns 409 when funds remain, or 400 when it exceeds the balance. Use distinct notes for separate same-day payments of the same amount.
 Invalid report dates, malformed request fields and invalid pagination return 400. Both reports require ISO dates in `from` and `to`.
@@ -45,7 +66,7 @@ Both reminder jobs run daily at 09:00 Asia/Kolkata. An active budget generates a
 
 `PATCH /api/notifications/{id}/read` and `PATCH /api/notifications/read-all` return 204. The latter marks all of the caller's unread notifications as read. An individual read request for another user's notification returns 404.
 
-The Java 21 clean Maven run passed all 14 tests. HTTP integration tests used H2 and invoked the reminder jobs directly. The team reports 410/410 passing Postman assertions combined across the latest successful folder runs. Live scheduler delivery and individual notification reads against MySQL still need verification.
+The Java 21 Maven run passed all 21 tests. HTTP integration tests use H2 and invoke the reminder jobs directly. Live scheduler delivery and individual notification reads against MySQL still need verification.
 
 ## Example registration
 

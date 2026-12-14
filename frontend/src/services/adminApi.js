@@ -1,12 +1,18 @@
 import { api } from './api'
 
-export const getAdminDashboard = () => api.get('/admin/dashboard').then(({data}) => data)
-export const getAdminUsers = () => api.get('/admin/users').then(({data}) => data)
+const read = path => signal => api.get('/admin/' + path, { signal }).then(response => response.data)
+const write = { retryUnauthorized: false }
+
+export const getAdminDashboard = read('dashboard')
+export const getAdminUsers = read('users')
+export const getAdminCategories = read('categories')
+export const getAdminStatistics = read('statistics')
+export const getAdminHealth = read('health')
+
 export const setAdminUserStatus = (id, status) =>
-  api.patch(`/admin/users/${id}/status`, null, {params: {status}}).then(({data}) => data)
-export const getAdminCategories = () => api.get('/admin/categories').then(({data}) => data)
-export const createAdminCategory = fields => api.post('/admin/categories', fields).then(({data}) => data)
-export const updateAdminCategory = (id, fields) => api.put(`/admin/categories/${id}`, fields).then(({data}) => data)
-export const archiveAdminCategory = id => api.delete(`/admin/categories/${id}`)
-export const getAdminStatistics = () => api.get('/admin/statistics').then(({data}) => data)
-export const getAdminHealth = () => api.get('/admin/health').then(({data}) => data)
+  api.patch(`/admin/users/${id}/status`, null, { ...write, params: { status } })
+export const createAdminCategory = fields => api.post('/admin/categories', fields, write)
+export const updateAdminCategory = (id, fields) => api.put(`/admin/categories/${id}`, fields, write)
+export const archiveAdminCategory = id => api.delete(`/admin/categories/${id}`, write)
+export const updateAdminAccount = fields => api.put('/users/me', fields, write).then(response => response.data)
+export const changeAdminPassword = fields => api.patch('/users/me/password', fields, write)

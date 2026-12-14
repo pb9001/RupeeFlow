@@ -1,12 +1,12 @@
-import { api, publicApi } from './api'
+import { api, publicApi, browserRequest } from './api'
 import { getProfile } from './profileApi'
 
 export async function login({ email, password }, signal) {
-  return (await publicApi.post('/auth/login', { email, password }, { signal })).data
+  return browserRequest('login', { email, password }, signal)
 }
 
 export async function register({ fullName, email, password }, signal) {
-  return (await publicApi.post('/auth/register', { fullName, email, password }, { signal })).data
+  return browserRequest('register', { fullName, email, password }, signal)
 }
 
 export async function requestReset({ email }, signal) {

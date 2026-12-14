@@ -44,8 +44,8 @@ export async function getAllTransactions(filters = {}) {
 }
 
 export async function checkTransactions(fields) {
-  const { data } = await api.get('/transactions', { params: { type: fields.type, categoryId: fields.categoryId,
-    from: fields.transactionDate, to: fields.transactionDate, size: 100, sort: 'id' } })
-  return data.content.filter(row => row.amount === fields.amount &&
+  const rows = await getAllTransactions({ type: fields.type, categoryId: fields.categoryId,
+    from: fields.transactionDate, to: fields.transactionDate })
+  return rows.filter(row => row.amount === fields.amount &&
     (row.incomeSourceId ?? null) === fields.incomeSourceId && (row.description || null) === fields.description)
 }

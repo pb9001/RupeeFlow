@@ -21,7 +21,6 @@ export const api = axios.create(options)
 
 let session = null
 let generation = 0
-let expiryTimer
 const listeners = new Set()
 
 export function observeSessionEnd(listener) {
@@ -33,46 +32,72 @@ export function currentSessionId() {
   return session?.id
 }
 
+const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('rupeeflow-auth') : null
+let restoring
+let epoch = 0
+
 function endSession(current, notice) {
   if (session !== current) return
-  clearTimeout(expiryTimer)
+  epoch++
   session = null
   for (const notify of listeners) notify(notice)
 }
 
-function setTokens(current, data) {
-  if (!data?.accessToken || !data.refreshToken || data.tokenType !== 'Bearer' ||
-      !(Number.isFinite(data.expiresInMinutes) && data.expiresInMinutes > 0)) {
-    throw new Error('RupeeFlow returned an incomplete session. Sign in again.')
-  }
-  current.accessToken = data.accessToken
-  current.refreshToken = data.refreshToken
-  current.rotation += 1
-  clearTimeout(expiryTimer)
-  expiryTimer = setTimeout(() => {
-    if (session === current && !current.closing) refresh(current).catch(() => { /* Session end is published by refresh. */ })
-  }, data.expiresInMinutes * 60000)
+channel?.addEventListener('message', ({ data }) => {
+  if (data.type === 'logout' && (!session || session.key === data.key)) endSession(session, 'Signed out.')
+  if (data.type === 'login' && session?.key !== data.key) window.location.reload()
+})
+
+// Credential-changing requests share one same-origin lock across tabs.
+export function browserRequest(path, body, signal) {
+  const send = () => publicApi.post('/auth/browser/' + path, body, {
+    signal, withCredentials: true, headers: { 'X-RupeeFlow-Session': '1' },
+  }).then(response => response.data)
+  return navigator.locks ? navigator.locks.request('rupeeflow-session', send) : send()
 }
 
-export function startSession(data) {
-  const current = { id: ++generation, rotation: 0 }
-  setTokens(current, data)
+function applyTokens(current, data) {
+  if (!data?.accessToken || !data.sessionId || data.tokenType !== 'Bearer' || current.key !== data.sessionId)
+    throw new Error('Session changed. Sign in again.')
+  current.accessToken = data.accessToken
+  current.rotation++
+}
+
+export function startSession(data, announce = true) {
+  const current = { id: ++generation, rotation: 0, key: data.sessionId }
+  applyTokens(current, data)
+  epoch++
   session = current
+  if (announce) channel?.postMessage({ type: 'login', key: current.key })
+}
+
+export function restoreBrowserSession() {
+  if (session) return Promise.resolve(session.id)
+  if (!restoring) {
+    const started = epoch
+    restoring = browserRequest('refresh').then(data => {
+      if (epoch === started) startSession(data, false)
+      return currentSessionId()
+    }).catch(error => {
+      if (error.status !== 401 && error.status !== 403) throw error
+      return currentSessionId()
+    }).finally(() => { restoring = null })
+  }
+  return restoring
 }
 
 function refresh(current) {
-  if (current.pending) return current.pending
-  current.pending = publicApi.post('/auth/refresh', { refreshToken: current.refreshToken })
-    .then(({ data }) => {
-      if (session !== current) throw new Error('Session changed. Sign in again.')
-      setTokens(current, data)
-    })
-    .catch(error => {
-      if (!current.closing) endSession(current, error.status === 401 ?
-        'Your session has expired. Sign in again.' : 'Your session could not be renewed. Sign in again.')
+  if (!current.pending) {
+    current.pending = browserRequest('refresh').then(data => {
+      if (session !== current || current.closing) throw new Error('Session changed.')
+      applyTokens(current, data)
+    }).catch(error => {
+      if (!current.closing && (error.status === 401 || error.status === 403)) {
+        endSession(current, 'Your session has expired. Sign in again.')
+      }
       throw error
-    })
-    .finally(() => { current.pending = null })
+    }).finally(() => { current.pending = null })
+  }
   return current.pending
 }
 
@@ -101,34 +126,24 @@ api.interceptors.response.use(response => {
   }
   config.retried = true
   if (config.rotation === current.rotation) await refresh(current)
+  if (!['get', 'head', 'options'].includes(config.method) || config.retryUnauthorized === false) throw apiError(error)
   return api.request(config)
 })
 
 export function closeSession() {
   const current = session
-  if (!current) return Promise.resolve()
+  if (!current) return browserRequest('logout').then(() => endSession(null, 'Signed out.'))
   current.closing ??= revokeSession(current)
   return current.closing
 }
 
 async function revokeSession(current) {
-  clearTimeout(expiryTimer)
-  const revoke = () => publicApi.post('/auth/logout', { refreshToken: current.refreshToken }, {
-    headers: { Authorization: `Bearer ${current.accessToken}` },
-  })
-  let notice = 'Signed out.'
   try {
-    await current.pending
-    try {
-      await revoke()
-    } catch (error) {
-      if (error.status !== 401) throw error
-      await refresh(current)
-      await revoke()
-    }
+    await browserRequest('logout?sessionId=' + encodeURIComponent(current.key))
+    channel?.postMessage({ type: 'logout', key: current.key })
+    endSession(current, 'Signed out.')
   } catch {
-    notice = 'Signed out on this device. Server-side sign-out could not be confirmed.'
-  } finally {
-    endSession(current, notice)
+    current.closing = null
+    for (const notify of listeners) notify('Sign-out could not be confirmed. Retry sign-out.', true)
   }
 }

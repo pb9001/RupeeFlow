@@ -11,16 +11,64 @@ public class AuthService {
   return issue(u);
  }
  @Transactional public AuthResponse login(LoginRequest r){
-  User u=users.findByEmailIgnoreCase(r.email()).orElseThrow(()->new BadCredentialsException("Invalid credentials"));
+  User u=users.lockByEmail(r.email()).orElseThrow(()->new BadCredentialsException("Invalid credentials"));
   if(u.getStatus()!=AccountStatus.ACTIVE)throw new BadCredentialsException("Invalid credentials");
   try{authManager.authenticate(new UsernamePasswordAuthenticationToken(r.email(),r.password()));}catch(BadCredentialsException e){throw new BadCredentialsException("Invalid credentials");}
   return issue(u);
  }
- @Transactional public AuthResponse refresh(RefreshRequest r){RefreshToken stored=refreshTokens.findByTokenHash(TokenHash.sha256(r.refreshToken())).orElseThrow(()->new BadCredentialsException("Invalid credentials"));LocalDateTime now=LocalDateTime.now();if(stored.getRevokedAt()!=null||stored.getExpiresAt().isBefore(now))throw new BadCredentialsException("Invalid credentials");stored.setRevokedAt(now);refreshTokens.save(stored);return issue(stored.getUser());}
- @Transactional public void logout(String email,LogoutRequest r){refreshTokens.findByTokenHash(TokenHash.sha256(r.refreshToken())).filter(t->t.getUser().getEmail().equalsIgnoreCase(email)).ifPresent(t->{t.setRevokedAt(LocalDateTime.now());refreshTokens.save(t);});}
- @Transactional public void changePassword(String email,ChangePasswordRequest r){User u=users.findByEmailIgnoreCase(email).orElseThrow(()->new ResourceNotFoundException("User not found"));if(!encoder.matches(r.currentPassword(),u.getPasswordHash()))throw new BadRequestException("Current password is incorrect");u.setPasswordHash(encoder.encode(r.newPassword()));users.save(u);LocalDateTime now=LocalDateTime.now();java.util.List<RefreshToken> active=refreshTokens.findByUserIdAndRevokedAtIsNull(u.getId());for(RefreshToken t:active){t.setRevokedAt(now);}refreshTokens.saveAll(active);}
+ @Transactional
+ public AuthResponse refresh(RefreshRequest request) {
+  String hash = TokenHash.sha256(request.refreshToken());
+  Long owner = refreshTokens.ownerOf(hash).orElseThrow(this::invalid);
+  User user = users.lockById(owner).orElseThrow(this::invalid);
+  RefreshToken row = refreshTokens.findByTokenHash(hash).orElseThrow(this::invalid);
+  if (user.getStatus()!=AccountStatus.ACTIVE || row.getRevokedAt()!=null ||
+      !row.getExpiresAt().isAfter(LocalDateTime.now())) throw invalid();
+  return rotate(user, row);
+ }
+ private BadCredentialsException invalid() { return new BadCredentialsException("Invalid credentials"); }
+
+ @Transactional
+ public void logout(String email,LogoutRequest request) {
+  refreshTokens.findByTokenHash(TokenHash.sha256(request.refreshToken()))
+    .filter(row -> row.getUser().getEmail().equalsIgnoreCase(email))
+    .ifPresent(row -> row.setRevokedAt(LocalDateTime.now()));
+ }
+ @Transactional
+ public void logoutBrowser(String raw,Long expectedId) {
+  var now=LocalDateTime.now();
+  var rowBySecret=refreshTokens.findByTokenHash(TokenHash.sha256(raw));
+  if(rowBySecret.isPresent()) {
+   var row=rowBySecret.get();
+   if(expectedId!=null && !expectedId.equals(row.getId())) throw new BadRequestException("Browser session changed");
+   row.setRevokedAt(now);
+   return;
+  }
+  if(expectedId!=null) {
+   refreshTokens.findById(expectedId).ifPresent(row -> row.setRevokedAt(now));
+  }
+ }
+ @Transactional
+ public void changePassword(String email,ChangePasswordRequest request) {
+  User user = users.lockByEmail(email).orElseThrow(this::invalid);
+  if (!encoder.matches(request.currentPassword(),user.getPasswordHash())) throw new BadRequestException("Current password is incorrect");
+  user.setPasswordHash(encoder.encode(request.newPassword()));
+  refreshTokens.revokeAll(user.getId(),LocalDateTime.now());
+ }
  @Transactional public void forgotPassword(ForgotPasswordRequest r){users.findByEmailIgnoreCase(r.email()).ifPresent(u->{String raw=UUID.randomUUID()+"."+UUID.randomUUID();PasswordResetToken t=new PasswordResetToken();t.setUser(u);t.setTokenHash(TokenHash.sha256(raw));t.setExpiresAt(LocalDateTime.now().plusMinutes(resetMinutes));resetTokens.save(t);});}
- @Transactional public void resetPassword(ResetPasswordRequest r){PasswordResetToken t=resetTokens.findByTokenHash(TokenHash.sha256(r.token())).orElseThrow(()->new BadRequestException("Invalid or expired reset token"));LocalDateTime now=LocalDateTime.now();if(t.getUsedAt()!=null||t.getExpiresAt().isBefore(now))throw new BadRequestException("Invalid or expired reset token");t.setUsedAt(now);resetTokens.save(t);User u=t.getUser();u.setPasswordHash(encoder.encode(r.newPassword()));users.save(u);}
- private AuthResponse issue(User u){String refresh=UUID.randomUUID().toString()+"."+UUID.randomUUID();RefreshToken rt=new RefreshToken();rt.setUser(u);rt.setTokenHash(TokenHash.sha256(refresh));rt.setExpiresAt(LocalDateTime.now().plusDays(refreshDays));refreshTokens.save(rt);return new AuthResponse(jwtService.generateAccessToken(u.getEmail(),u.getRole().name(),u.getId()),refresh,"Bearer",jwtService.getAccessMinutes());}
+ @Transactional public void resetPassword(ResetPasswordRequest r){PasswordResetToken t=resetTokens.findByTokenHash(TokenHash.sha256(r.token())).orElseThrow(()->new BadRequestException("Invalid or expired reset token"));LocalDateTime now=LocalDateTime.now();if(t.getUsedAt()!=null||t.getExpiresAt().isBefore(now))throw new BadRequestException("Invalid or expired reset token");t.setUsedAt(now);resetTokens.save(t);User u=users.lockById(t.getUser().getId()).orElseThrow(this::invalid);refreshTokens.revokeAll(u.getId(),now);u.setPasswordHash(encoder.encode(r.newPassword()));users.save(u);}
+ private AuthResponse issue(User user) {
+  RefreshToken row = new RefreshToken();
+  row.setUser(user);
+  row.setExpiresAt(LocalDateTime.now().plusDays(refreshDays));
+  return rotate(user,row);
+ }
+ private AuthResponse rotate(User user,RefreshToken row) {
+  String raw = UUID.randomUUID()+"."+UUID.randomUUID();
+  row.setTokenHash(TokenHash.sha256(raw));
+  refreshTokens.save(row);
+  String access = jwtService.generateAccessToken(user.getEmail(),user.getRole().name(),user.getId(),row.getId());
+  return new AuthResponse(access,raw,"Bearer",jwtService.getAccessMinutes(),row.getExpiresAt());
+ }
  public User currentUser(String email){return users.findByEmailIgnoreCase(email).orElseThrow(()->new ResourceNotFoundException("User not found"));}
 }
