@@ -37,7 +37,7 @@ export function NotificationBell() {
       <div className="pop-heading"><h2>Notifications</h2><Button variant="quiet" disabled={!unread || busy} onClick={() => update()}>Mark all read</Button></div>
       <ResourceView resource={notifications} label="notifications">{items => items.length ?
         <ul className="notice-list">{items.slice(0, 5).map(note => <li key={note.id}>
-          <strong>{note.title}</strong><p>{note.message}</p>
+          <strong><Link to={note.link || '/notifications'}>{note.title}</Link></strong><p>{note.message}</p>
           {note.read ? <small>Read</small> : <Button variant="quiet" disabled={busy} onClick={() => update(note.id)}><Check size={14} />Mark as read</Button>}
         </li>)}</ul> : <p>No notifications yet.</p>}</ResourceView>
       {message && <p className="form-alert" role="alert">{message}</p>}

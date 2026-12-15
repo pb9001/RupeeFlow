@@ -19,7 +19,16 @@ public class AdvancedFinancialController {
  @PostMapping("/api/savings-goals/{id}/contributions") public ResponseEntity<ContributionResponse> addContribution(Authentication a,@PathVariable Long id,@Valid @RequestBody ContributionRequest r){return ResponseEntity.status(HttpStatus.CREATED).body(service.addContribution(a,id,r));}
  @DeleteMapping("/api/savings-goals/{id}/contributions/{entryId}") public ResponseEntity<Void> deleteContribution(Authentication a,@PathVariable Long id,@PathVariable Long entryId){service.deleteContribution(a,id,entryId);return ResponseEntity.noContent().build();}
  @GetMapping("/api/challenges") public List<ChallengeResponse> challenges(Authentication a){return service.challenges(a);}
- @GetMapping("/api/challenges/templates") public List<Map<String,Object>> challengeTemplates(){return List.of(Map.of("type","INCREASING","description","Add an increasing amount each day"),Map.of("type","REVERSE","description","Start high and reduce each day"),Map.of("type","FIXED","description","Save the same amount every day"),Map.of("type","CUSTOM","description","Use a custom fixed schedule")); }
+ @GetMapping("/api/challenges/templates") public List<Map<String,Object>> challengeTemplates(){
+  return List.of(
+   Map.of("type","INCREASING","name","30-day increasing","description","Start at ₹1 and increase by ₹1 daily","durationDays",30,"baseAmount",1,"stepAmount",1,"targetAmount",465),
+   Map.of("type","REVERSE","name","30-day reverse","description","Start at ₹30 and decrease by ₹1 daily","durationDays",30,"baseAmount",30,"stepAmount",1,"targetAmount",465),
+   Map.of("type","FIXED","name","30-day fixed","description","Save ₹50 each day","durationDays",30,"baseAmount",50,"stepAmount",0,"targetAmount",1500),
+   Map.of("type","CUSTOM","name","₹1,000 selected days","description","Edit this sample selected-day schedule before creating","durationDays",30,"baseAmount",0,"stepAmount",0,"targetAmount",1000,
+    "customSchedule",List.of(Map.of("dayNumber",1,"plannedAmount",300),Map.of("dayNumber",5,"plannedAmount",200),Map.of("dayNumber",10,"plannedAmount",200),Map.of("dayNumber",20,"plannedAmount",200),Map.of("dayNumber",30,"plannedAmount",100))),
+   Map.of("type","CUSTOM","name","Build a custom schedule","description","Choose the saving days and amounts yourself","durationDays",30,"baseAmount",0,"stepAmount",0,"targetAmount",0,"customSchedule",List.of())
+  );
+ }
  @PostMapping("/api/challenges") public ResponseEntity<ChallengeResponse> createChallenge(Authentication a,@Valid @RequestBody ChallengeRequest r){return ResponseEntity.status(HttpStatus.CREATED).body(service.createChallenge(a,r));}
  @GetMapping("/api/challenges/{id}") public ChallengeResponse challenge(Authentication a,@PathVariable Long id){return service.challenge(a,id);}
  @GetMapping("/api/challenges/{id}/entries") public List<ChallengeEntryResponse> entries(Authentication a,@PathVariable Long id){return service.entries(a,id);}
@@ -30,6 +39,8 @@ public class AdvancedFinancialController {
  @GetMapping("/api/allowance/breakdown") public Map<String,Object> allowanceBreakdown(Authentication a,@RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate from,@RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate to){return service.allowance(a,from,to).breakdown();}
  @GetMapping("/api/bills") public List<BillResponse> bills(Authentication a){return service.billList(a);}
  @GetMapping("/api/bills/upcoming") public List<BillResponse> upcoming(Authentication a){return service.upcoming(a);}
+ @GetMapping("/api/bills/overdue") public List<BillResponse> overdue(Authentication a){return service.overdue(a);}
+ @GetMapping("/api/bills/{id}/payments") public List<BillPaymentResponse> billPaymentHistory(Authentication a,@PathVariable Long id){return service.billPaymentHistory(a,id);}
  @PostMapping("/api/bills") public ResponseEntity<BillResponse> createBill(Authentication a,@Valid @RequestBody BillRequest r){return ResponseEntity.status(HttpStatus.CREATED).body(service.createBill(a,r));}
  @PutMapping("/api/bills/{id}") public BillResponse updateBill(Authentication a,@PathVariable Long id,@Valid @RequestBody BillRequest r){return service.updateBill(a,id,r);}
  @DeleteMapping("/api/bills/{id}") public ResponseEntity<Void> deleteBill(Authentication a,@PathVariable Long id){service.deleteBill(a,id);return ResponseEntity.noContent().build();}

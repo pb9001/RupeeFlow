@@ -4,6 +4,7 @@ const readList = path => api.get(path).then(({data}) => data)
 
 export const getChallengeTemplates = () => readList('/challenges/templates')
 export const getChallenges = () => readList('/challenges')
+export const getChallenge = id => api.get(`/challenges/${id}`).then(({data}) => data)
 export const createChallenge = fields => api.post('/challenges', fields).then(({data}) => data)
 export const getChallengeEntries = id => readList(`/challenges/${id}/entries`)
 export const recordChallengeEntry = (id, fields) => api.post(`/challenges/${id}/entries`, fields).then(({data}) => data)

@@ -17,6 +17,6 @@ scripts:
       var j = null; try { j = pm.response.json(); } catch (e) { j = null; }
       pm.test("Body is JSON", function () { pm.expect(j).to.not.equal(null); });
       if (j !== null) {
-        pm.test("Summary fields are numeric", function () { ["totalIncome","totalExpenses","cashBalance","allocatedSavings","availableSpendingBalance"].forEach(function (k) { pm.expect(j, k).to.have.property(k); pm.expect(Number(j[k])).to.be.a("number").and.not.be.NaN; }); });
-        pm.test("Income and expense totals reflect test data", function () { pm.expect(Number(j.totalIncome)).to.be.at.least(50000); pm.expect(Number(j.totalExpenses)).to.be.at.least(520.5); });
+        pm.test("Period and current balance fields are numeric", function () { ["periodIncome","periodExpenses","periodNetCashFlow","periodSavingsContributions","currentCashBalance","currentAllocatedSavings","currentAvailableCash"].forEach(function (k) { pm.expect(j, k).to.have.property(k); pm.expect(Number(j[k])).to.be.a("number").and.not.be.NaN; }); });
+        pm.test("Period income and expense totals reflect test data", function () { pm.expect(Number(j.periodIncome)).to.be.at.least(50000); pm.expect(Number(j.periodExpenses)).to.be.at.least(520.5); });
       }

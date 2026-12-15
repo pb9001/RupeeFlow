@@ -46,7 +46,32 @@ public class CategoryAndTransactionService {
  @Transactional public TransactionResponse updateTransaction(Authentication a,Long id,TransactionRequest r){Long uid=auth.currentUser(a.getName()).getId();Transaction t=transactions.findByIdAndUserId(id,uid).orElseThrow(()->new ResourceNotFoundException("Transaction not found"));if(billPayments.findByTransactionId(id).isPresent()||splits.findByTransactionId(id).isPresent())throw new BadRequestException("Linked transaction cannot be modified");Category c=categories.findById(r.categoryId()).orElseThrow(()->new ResourceNotFoundException("Category not found"));if(!c.isActive()||(c.getUser()!=null&&!c.getUser().getId().equals(uid)))throw new BadRequestException("Category is not available");if(c.getType()!=r.type())throw new BadRequestException("Category type does not match transaction type");t.setAmount(r.amount().setScale(2,RoundingMode.HALF_UP));t.setCategory(c);t.setType(r.type());t.setDescription(r.description());t.setTransactionDate(r.transactionDate());if(r.incomeSourceId()!=null)t.setIncomeSource(incomeSources.findByIdAndUserId(r.incomeSourceId(),uid).orElseThrow(()->new ResourceNotFoundException("Income source not found")));else t.setIncomeSource(null);transactions.save(t);return toTransaction(t);}
  @Transactional public void deleteTransaction(Authentication a,Long id){Long uid=auth.currentUser(a.getName()).getId();Transaction t=transactions.findByIdAndUserId(id,uid).orElseThrow(()->new ResourceNotFoundException("Transaction not found"));if(billPayments.findByTransactionId(id).isPresent()||splits.findByTransactionId(id).isPresent())throw new BadRequestException("Linked transaction cannot be deleted");transactions.delete(t);}
  private TransactionResponse toTransaction(Transaction t){return new TransactionResponse(t.getId(),t.getType(),t.getAmount(),t.getCategory().getId(),t.getCategory().getName(),t.getIncomeSource()==null?null:t.getIncomeSource().getId(),t.getIncomeSource()==null?null:t.getIncomeSource().getSourceName(),t.getDescription(),t.getTransactionDate());}
- public DashboardSummary dashboard(Authentication a,LocalDate from,LocalDate to){Long uid=auth.currentUser(a.getName()).getId();if(from==null)from=LocalDate.now().withDayOfMonth(1);if(to==null)to=LocalDate.now();BigDecimal income=transactions.sumByType(uid,TransactionType.INCOME,from,to);BigDecimal expense=transactions.sumByType(uid,TransactionType.EXPENSE,from,to);BigDecimal cash=income.subtract(expense);BigDecimal allocated=contributions.sumByUser(uid);return new DashboardSummary(income,expense,cash,allocated,cash.subtract(allocated));}
- public List<SpendingBreakdown> spending(Authentication a,LocalDate from,LocalDate to){Long uid=auth.currentUser(a.getName()).getId();if(from==null)from=LocalDate.now().withDayOfMonth(1);if(to==null)to=LocalDate.now();List<SpendingBreakdown> result=new ArrayList<>();for(Object[] r:transactions.spendingByCategory(uid,from,to))result.add(new SpendingBreakdown(((Number)r[0]).longValue(),(String)r[1],((BigDecimal)r[2]).setScale(2,RoundingMode.HALF_UP)));return result;}
+ public DashboardSummary dashboard(Authentication a,LocalDate from,LocalDate to){
+  Long uid=auth.currentUser(a.getName()).getId();
+  LocalDate today=LocalDate.now(ZoneId.of("Asia/Kolkata"));
+  if(from==null)from=today.withDayOfMonth(1);
+  if(to==null)to=today;
+  if(to.isBefore(from))throw new BadRequestException("from must be on or before to");
+  BigDecimal periodIncome=money(transactions.sumByType(uid,TransactionType.INCOME,from,to));
+  BigDecimal periodExpenses=money(transactions.sumByType(uid,TransactionType.EXPENSE,from,to));
+  BigDecimal periodSavings=money(contributions.sumByUserBetweenDates(uid,from,to));
+  BigDecimal currentCash=money(transactions.sumByTypeThroughDate(uid,TransactionType.INCOME,today)
+    .subtract(transactions.sumByTypeThroughDate(uid,TransactionType.EXPENSE,today)));
+  BigDecimal currentAllocated=money(contributions.sumByUserThroughDate(uid,today));
+  return new DashboardSummary(periodIncome,periodExpenses,money(periodIncome.subtract(periodExpenses)),
+    periodSavings,currentCash,currentAllocated,money(currentCash.subtract(currentAllocated)));
+ }
+ public List<SpendingBreakdown> spending(Authentication a,LocalDate from,LocalDate to){
+  Long uid=auth.currentUser(a.getName()).getId();
+  LocalDate today=LocalDate.now(ZoneId.of("Asia/Kolkata"));
+  if(from==null)from=today.withDayOfMonth(1);
+  if(to==null)to=today;
+  if(to.isBefore(from))throw new BadRequestException("from must be on or before to");
+  List<SpendingBreakdown> result=new ArrayList<>();
+  for(Object[] r:transactions.spendingByCategory(uid,from,to))
+   result.add(new SpendingBreakdown(((Number)r[0]).longValue(),(String)r[1],money((BigDecimal)r[2])));
+  return result;
+ }
+ private BigDecimal money(BigDecimal amount){return amount.setScale(2,RoundingMode.HALF_UP);}
  public List<TransactionResponse> recent(Authentication a){Long uid=auth.currentUser(a.getName()).getId();return transactions.findTop10ByUserIdOrderByTransactionDateDescCreatedAtDesc(uid).stream().map(this::toTransaction).toList();}
 }

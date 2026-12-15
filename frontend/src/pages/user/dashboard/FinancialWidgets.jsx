@@ -7,6 +7,7 @@ import { getUpcomingBills } from '../../../services/billApi'
 import { getInsights } from '../../../services/analyticsApi'
 import { formatCurrency, formatDate } from '../../../utils/format'
 import { todayInIndia } from '../../../utils/indiaDate'
+import { FinancialInsightsList } from '../../../components/finance/FinancialInsightsList'
 
 export function FinancialWidgets({ revision }) {
   const today = todayInIndia()
@@ -26,11 +27,11 @@ export function FinancialWidgets({ revision }) {
         <small>{formatCurrency(g.contributed)} of {formatCurrency(g.targetAmount)} · {g.status.toLowerCase()}</small>
         <progress value={g.contributed} max={g.targetAmount} aria-label={`${g.name} contributions`} /></li>)}</ul> :
       <EmptyState title="No savings goals yet">Your goals and contributions will appear here.</EmptyState>}</DashboardPanel>
-    <DashboardPanel title="Upcoming bills" link="/bills" read={getUpcomingBills}>{rows => rows.length ?
+    <DashboardPanel title="Bill obligations" link="/bills" read={getUpcomingBills}>{rows => rows.length ?
       <ul className="widget-list">{rows.slice(0, 3).map(b => <li key={b.id}><strong>{b.name} · {formatCurrency(b.amount)}</strong>
-        <small>Due {formatDate(b.nextDueDate)} · Reminder {b.reminderDays} days before</small></li>)}</ul> :
-      <EmptyState title="No upcoming bills">No outstanding bills due through the next 30 days.</EmptyState>}</DashboardPanel>
-    <DashboardPanel title="Financial insights" detail="Based on the past 12 months" read={getInsights} revision={revision}>{items =>
-      items.length ? <ul className="insight-list">{items.map(item => <li key={item}>{item}</li>)}</ul> : <p>No insights available yet.</p>}</DashboardPanel>
+        <small>{b.dueStatus === 'OVERDUE' ? `Overdue by ${b.daysOverdue} days` : b.dueStatus === 'DUE_TODAY' ? 'Due today' : `Due ${formatDate(b.nextDueDate)}`} · Planning only</small></li>)}</ul> :
+      <EmptyState title="No active bill obligations">No active bills are overdue or due within the next 30 days.</EmptyState>}</DashboardPanel>
+    <DashboardPanel title="Financial insights" detail="Based on recorded activity this month" read={getInsights} revision={revision}>{items =>
+      <FinancialInsightsList items={items}/>}</DashboardPanel>
   </div>
 }

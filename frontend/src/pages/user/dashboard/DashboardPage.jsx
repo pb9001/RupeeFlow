@@ -22,10 +22,12 @@ const greetings = {
   OTHER: 'Review your spending and progress towards your goals.',
 }
 const metrics = [
-  ['Total balance', 'cashBalance', Wallet, 'Income less expenses · month to date'],
-  ['Total income', 'totalIncome', ArrowDownLeft, 'Recorded income · month to date'],
-  ['Total expenses', 'totalExpenses', ArrowUpRight, 'Recorded expenses · month to date'],
-  ['Total savings', 'allocatedSavings', PiggyBank, 'Goal contributions · all time'],
+  ['Period net cash flow', 'periodNetCashFlow', Wallet, 'Period income less expenses · month to date'],
+  ['Period income', 'periodIncome', ArrowDownLeft, 'Actual income · month to date'],
+  ['Period expenses', 'periodExpenses', ArrowUpRight, 'Actual expenses · month to date'],
+  ['Current cash balance', 'currentCashBalance', Wallet, 'Cumulative actual income less expenses through today'],
+  ['Current allocated savings', 'currentAllocatedSavings', PiggyBank, 'Goal contributions through today'],
+  ['Current available cash', 'currentAvailableCash', Wallet, 'Current cash balance less allocated savings'],
 ]
 
 function RecentTransactions({ rows }) {

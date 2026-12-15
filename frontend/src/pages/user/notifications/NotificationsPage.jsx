@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Bell,Check } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Button } from '../../../components/common/Button'
@@ -21,6 +22,6 @@ export default function NotificationsPage(){
  return <div className="finance-page"><div className="finance-header"><div><h1>Notifications</h1><p>Review budgets, bills and system updates.</p></div><Button variant="secondary" disabled={busy||!rows?.some(r=>!r.read)} onClick={()=>read(null)}>Mark all read</Button></div>
  <div className="notification-filters"><Button variant={filter==='ALL'?'primary':'secondary'} onClick={()=>setFilter('ALL')}>All</Button><Button variant={filter==='UNREAD'?'primary':'secondary'} onClick={()=>setFilter('UNREAD')}>Unread</Button>{['BUDGET','BILL','SAVINGS','SYSTEM'].map(t=><Button key={t} variant={filter===t?'primary':'secondary'} onClick={()=>setFilter(t)}>{t}</Button>)}</div>
  {error&&<p role="alert">{error}</p>}
- {!rows?notifications.error?<ErrorState title="Could not load notifications" onRetry={notifications.retry}>{notifications.error.message}</ErrorState>:<Card><Loader label="Loading notifications…"/></Card>:visible.length?<div className="notification-list">{visible.map(n=><Card key={n.id} className={n.read?'notification read':'notification'}><span className="finance-icon"><Bell size={18}/></span><div><h2>{n.title}</h2><p>{n.message}</p><small>{formatDate(n.createdAt)} · {n.type}</small></div>{!n.read&&<Button variant="quiet" disabled={busy} onClick={()=>read(n.id)}><Check size={14}/>Mark read</Button>}</Card>)}</div>:<Card><EmptyState title="No notifications">There are no notifications matching this filter.</EmptyState></Card>}
+ {!rows?notifications.error?<ErrorState title="Could not load notifications" onRetry={notifications.retry}>{notifications.error.message}</ErrorState>:<Card><Loader label="Loading notifications…"/></Card>:visible.length?<div className="notification-list">{visible.map(n=><Card key={n.id} className={n.read?'notification read':'notification'}><span className="finance-icon"><Bell size={18}/></span><div><h2>{n.link?<Link to={n.link}>{n.title}</Link>:n.title}</h2><p>{n.message}</p><small>{formatDate(n.createdAt)} · {n.type}</small></div>{!n.read&&<Button variant="quiet" disabled={busy} onClick={()=>read(n.id)}><Check size={14}/>Mark read</Button>}</Card>)}</div>:<Card><EmptyState title="No notifications">There are no notifications matching this filter.</EmptyState></Card>}
  </div>
 }

@@ -9,7 +9,7 @@ public class Notification {
  @Column(name="is_read",nullable=false) private boolean read;
  @Column(name="deduplication_key",length=150) private String deduplicationKey;
  @Column(nullable=false,updatable=false) private LocalDateTime createdAt; @Column(name="read_at") private LocalDateTime readAt;
- @PrePersist void onCreate(){createdAt=LocalDateTime.now();}
+ @PrePersist void onCreate(){createdAt=LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"));}
  public Long getId(){return id;} public void setId(Long v){id=v;} public User getUser(){return user;} public void setUser(User v){user=v;}
  public String getTitle(){return title;} public void setTitle(String v){title=v;} public String getMessage(){return message;} public void setMessage(String v){message=v;}
  public NotificationType getType(){return type;} public void setType(NotificationType v){type=v;} public boolean isRead(){return read;} public void setRead(boolean v){read=v;}

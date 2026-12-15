@@ -33,6 +33,14 @@ export async function getIncomeSources(signal) {
   return data
 }
 
+export async function getIncomeComparison(from, to, signal) {
+  const { data } = await api.get('/income-sources/comparison', { params: { from, to }, signal })
+  if (!Array.isArray(data?.sources) || !Number.isFinite(data.actualIncome) || !Number.isFinite(data.unassignedActualIncome)) {
+    throw new Error('Could not read the income comparison.')
+  }
+  return data
+}
+
 export async function createIncomeSource(source, signal) {
   const { data } = await api.post('/income-sources', { ...source, active: true, primary: false }, { signal })
   if (!data?.id) throw new Error('Could not confirm the saved income source.')

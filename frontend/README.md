@@ -21,6 +21,8 @@ Theme preference is stored under `rupeeflow.theme` in browser local storage. Aut
 
 User routes cover dashboard, transactions, categories, budgets, savings, challenges, allowance, bills, splits, analytics, reports, notifications, profile and settings. The financial route set is lazy-loaded.
 
+Analytics and reports share inclusive date-range presets (last 12 months, current/previous month, current quarter, current year, or custom dates); future dates are rejected. Selected-period income, expenses, savings contributions, trends and category shares are backed by API responses. Cumulative current balances and personalized current-condition insights remain distinct from the selected period. CSV/PDF downloads use the same selected date range; downloads are checked for the expected file signature before being saved.
+
 Run verification with:
 
 ```powershell
