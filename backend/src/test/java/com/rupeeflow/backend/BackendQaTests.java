@@ -26,6 +26,7 @@ class BackendQaTests {
  @LocalServerPort int port;
  @Autowired ObjectMapper json;
  @Autowired ReminderScheduler scheduler;
+ @Autowired org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor scheduledTasks;
  @Autowired UserRepository users;
  @Autowired org.springframework.security.crypto.password.PasswordEncoder encoder;
  @Autowired com.rupeeflow.backend.repository.CategoryRepository categories;
@@ -70,6 +71,19 @@ class BackendQaTests {
   return rows;
  }
 
+ @Test void credentialsAreSaltedAndUserTextRoundTripsAsData() throws Exception {
+  String first=email(), second=email();
+  String label="O'Brien <Finance & QA>";
+  var session=post("auth/register",null,Map.of("email",first,"password",password,"fullName",label),201);
+  register(second);
+  String hash=users.findByEmailIgnoreCase(first).orElseThrow().getPasswordHash();
+  assertTrue(hash.startsWith("$2") && encoder.matches(password,hash));
+  assertFalse(hash.equals(users.findByEmailIgnoreCase(second).orElseThrow().getPasswordHash()));
+  var me=get("users/me",session.get("accessToken").asString(),200);
+  assertEquals(label,me.get("fullName").asString());
+  assertFalse(me.has("passwordHash") || me.has("password") || me.has("refreshToken"));
+  call("POST","auth/register",null,Map.of("email",email(),"password",password,"fullName"," "),400);
+ }
  @Test void sessionLifecycle()throws Exception {
   String owner=email(); var session=register(owner); String jwt=session.get("accessToken").asString();
   post("auth/register",null,account(owner),409);
@@ -213,7 +227,8 @@ class BackendQaTests {
    .header("Cookie",cookie.split(";")[0]).POST(HttpRequest.BodyPublishers.noBody()).build();
   var rotation=client.sendAsync(refreshRequest,HttpResponse.BodyHandlers.ofByteArray());
    var logoutRequest=HttpRequest.newBuilder(URI.create(endpoint+"logout?sessionId="+sessionId))
-   .header("Origin","http://localhost:5173").header("X-RupeeFlow-Session","1")
+   .header("Authorization","Bearer "+json.readTree(registered.body()).get("accessToken").asString())
+    .header("Origin","http://localhost:5173").header("X-RupeeFlow-Session","1")
    .header("Cookie",cookie.split(";")[0]).POST(HttpRequest.BodyPublishers.noBody()).build();
   var logout=client.sendAsync(logoutRequest,HttpResponse.BodyHandlers.discarding());
   var refreshResponse=rotation.get();
@@ -260,6 +275,12 @@ class BackendQaTests {
   var rotated=client.send(valid,HttpResponse.BodyHandlers.ofByteArray());
   assertEquals(200,rotated.statusCode());
   assertEquals(401,client.send(valid,HttpResponse.BodyHandlers.discarding()).statusCode());
+  var sessionId=json.readTree(rotated.body()).get("sessionId").asLong();
+  var staleLogout=HttpRequest.newBuilder(URI.create(endpoint+"logout?sessionId="+sessionId))
+    .header("X-RupeeFlow-Session","1").header("Cookie",cookie.split(";")[0])
+    .POST(HttpRequest.BodyPublishers.noBody());
+  assertEquals(401,client.send(staleLogout.build(),HttpResponse.BodyHandlers.discarding()).statusCode());
+  get("users/me",json.readTree(rotated.body()).get("accessToken").asString(),200);
   var logout=HttpRequest.newBuilder(URI.create(endpoint+"logout")).header("X-RupeeFlow-Session","1")
     .header("Cookie",rotated.headers().firstValue("Set-Cookie").orElseThrow().split(";")[0])
     .POST(HttpRequest.BodyPublishers.noBody()).build();
@@ -921,6 +942,19 @@ class BackendQaTests {
  }
 
  @Test void bothReminderJobsRunDailyAtNineInKolkata()throws Exception {
+  int registeredDailyJobs=0;
+  for(var scheduled:scheduledTasks.getScheduledTasks()){
+   if(scheduled.getTask() instanceof org.springframework.scheduling.config.CronTask cron && cron.getExpression().equals("0 0 9 * * *")){
+    registeredDailyJobs++;
+    Instant before=Instant.parse("2026-12-31T03:29:59Z");
+    for(Instant expected:List.of(before.plusSeconds(1),before.plusSeconds(86401))){
+     var context=new org.springframework.scheduling.support.SimpleTriggerContext(Clock.fixed(before,ZoneOffset.UTC));
+     assertEquals(expected,cron.getTrigger().nextExecution(context));
+     before=expected;
+    }
+   }
+  }
+  assertEquals(2,registeredDailyJobs);
   for(String method:List.of("processBudgetWarnings","processBillReminders")){
    var schedule=ReminderScheduler.class.getMethod(method)
      .getAnnotation(org.springframework.scheduling.annotation.Scheduled.class);
@@ -1188,6 +1222,26 @@ class BackendQaTests {
   get("analytics/categories?from="+today+"&to="+from,jwt,400);
  }
 
+ @Test void csvPreservesMultilineTextAndNeutralizesSpreadsheetPrefixes() throws Exception {
+  String jwt=register(email()).get("accessToken").asString();
+  String date=LocalDate.now(ZoneId.of("Asia/Kolkata")).toString();
+  long category=post("categories",jwt,categoryBody("@Planning","EXPENSE"),201).get("id").asLong();
+  String ordinary="Caf?, \"quoted\"\nsecond line";
+  var descriptions=List.of(ordinary,"+12","-12","  =12","@Planning","\t12","\r12");
+  for(String description:descriptions){
+   post("transactions",jwt,Map.of("categoryId",category,"type","EXPENSE","amount",1,
+      "description",description,"transactionDate",date),201);
+  }
+  var response=call("GET","reports/csv?from="+date+"&to="+date,jwt,null,200);
+  var rows=parseCsv(new String(response.body(),java.nio.charset.StandardCharsets.UTF_8));
+  assertEquals(descriptions.size()+1,rows.size());
+  var actual=new HashSet<String>();
+  for(var row:rows.subList(1,rows.size())){
+   assertEquals(5,row.size());assertEquals("'@Planning",row.get(2));actual.add(row.get(3));
+  }
+  for(String description:descriptions)assertTrue(actual.contains(description.equals(ordinary)?ordinary:"'"+description));
+ }
+
  @Test void pdfReportWrapsLongDescriptionsAndRepeatsPageHeaders()throws Exception {
   String jwt=register(email()).get("accessToken").asString();
   LocalDate today=LocalDate.now(ZoneId.of("Asia/Kolkata"));
@@ -1197,6 +1251,15 @@ class BackendQaTests {
    String description=("Transaction detail "+i+" "+longText).substring(0,Math.min(250,("Transaction detail "+i+" "+longText).length()));
    post("transactions",jwt,Map.of("categoryId",expense,"type","EXPENSE","amount",1,
      "description",description,"transactionDate",today.toString()),201);
+  }
+  String range="?from="+today+"&to="+today;
+  var csv=call("GET","reports/csv"+range,jwt,null,200);
+  var rows=parseCsv(new String(csv.body(),java.nio.charset.StandardCharsets.UTF_8));
+  assertEquals(71,rows.size());
+  assertEquals(70,rows.stream().skip(1).map(row->row.get(3)).distinct().count());
+  for(String format:List.of("csv","pdf")){
+   call("GET","reports/"+format+range,null,null,401);
+   call("GET","reports/"+format+"?from="+today+"&to="+today.minusDays(1),jwt,null,400);
   }
   var pdf=call("GET","reports/pdf?from="+today+"&to="+today,jwt,null,200);
   var reader=new com.lowagie.text.pdf.PdfReader(pdf.body());

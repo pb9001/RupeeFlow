@@ -35,7 +35,7 @@ public class AuthService {
     .ifPresent(row -> row.setRevokedAt(LocalDateTime.now()));
  }
  @Transactional
- public void logoutBrowser(String raw,Long expectedId) {
+ public void logoutBrowser(String raw,Long expectedId,String authorization) {
   var now=LocalDateTime.now();
   var rowBySecret=refreshTokens.findByTokenHash(TokenHash.sha256(raw));
   if(rowBySecret.isPresent()) {
@@ -45,7 +45,14 @@ public class AuthService {
    return;
   }
   if(expectedId!=null) {
-   refreshTokens.findById(expectedId).ifPresent(row -> row.setRevokedAt(now));
+   // During rotation the old cookie can already be stale. Bind this fallback
+   // to the same signed session and owner before revoking its replacement.
+   if (authorization==null || !authorization.startsWith("Bearer ")) throw invalid();
+   try {
+    var claims=jwtService.parse(authorization.substring(7)).getPayload();
+    if (!expectedId.equals(claims.get("sid",Long.class)) || claims.getExpiration()==null) throw invalid();
+    refreshTokens.revokeSession(expectedId,claims.get("uid",Long.class),now);
+   } catch (io.jsonwebtoken.JwtException | IllegalArgumentException e) { throw invalid(); }
   }
  }
  @Transactional

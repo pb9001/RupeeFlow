@@ -40,14 +40,14 @@ public class BrowserSessionController {
  @org.springframework.transaction.annotation.Transactional
  public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request, @CookieValue(name=COOKIE,required=false) String prior) {
   var result=auth.login(request);
-  if(prior!=null) auth.logoutBrowser(prior,null);
+  if(prior!=null) auth.logoutBrowser(prior,null,null);
   return session(result,HttpStatus.OK);
  }
  @PostMapping("/register")
  @org.springframework.transaction.annotation.Transactional
  public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request, @CookieValue(name=COOKIE,required=false) String prior) {
   var result=auth.register(request);
-  if(prior!=null) auth.logoutBrowser(prior,null);
+  if(prior!=null) auth.logoutBrowser(prior,null,null);
   return session(result,HttpStatus.CREATED);
  }
  @PostMapping("/refresh")
@@ -57,8 +57,9 @@ public class BrowserSessionController {
  }
  @PostMapping("/logout")
  public ResponseEntity<Void> logout(@CookieValue(name=COOKIE,required=false) String raw,
-     @RequestParam(required=false) Long sessionId) {
-  if(raw!=null) auth.logoutBrowser(raw,sessionId);
+     @RequestParam(required=false) Long sessionId,
+     @RequestHeader(value="Authorization",required=false) String authorization) {
+  if(raw!=null) auth.logoutBrowser(raw,sessionId,authorization);
   return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE,cookie("",Duration.ZERO).toString())
    .cacheControl(CacheControl.noStore()).build();
  }

@@ -49,9 +49,9 @@ channel?.addEventListener('message', ({ data }) => {
 })
 
 // Credential-changing requests share one same-origin lock across tabs.
-export function browserRequest(path, body, signal) {
+export function browserRequest(path, body, signal, accessToken) {
   const send = () => publicApi.post('/auth/browser/' + path, body, {
-    signal, withCredentials: true, headers: { 'X-RupeeFlow-Session': '1' },
+    signal, withCredentials: true, headers: { 'X-RupeeFlow-Session': '1', ...(accessToken && { Authorization: 'Bearer ' + accessToken }) },
   }).then(response => response.data)
   return navigator.locks ? navigator.locks.request('rupeeflow-session', send) : send()
 }
@@ -139,7 +139,7 @@ export function closeSession() {
 
 async function revokeSession(current) {
   try {
-    await browserRequest('logout?sessionId=' + encodeURIComponent(current.key))
+    await browserRequest('logout?sessionId=' + encodeURIComponent(current.key), undefined, undefined, current.accessToken)
     channel?.postMessage({ type: 'logout', key: current.key })
     endSession(current, 'Signed out.')
   } catch {

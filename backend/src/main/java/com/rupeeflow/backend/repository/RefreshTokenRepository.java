@@ -8,4 +8,7 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken,Long>
  @org.springframework.data.jpa.repository.Modifying
  @org.springframework.data.jpa.repository.Query("update RefreshToken t set t.revokedAt=:now where t.user.id=:owner and t.revokedAt is null")
  int revokeAll(Long owner, java.time.LocalDateTime now);
+ @org.springframework.data.jpa.repository.Modifying
+ @org.springframework.data.jpa.repository.Query("update RefreshToken t set t.revokedAt=:now where t.id=:session and t.user.id=:owner and t.revokedAt is null")
+ int revokeSession(Long session,Long owner,java.time.LocalDateTime now);
  List<RefreshToken> findByUserIdAndRevokedAtIsNull(Long userId); }
