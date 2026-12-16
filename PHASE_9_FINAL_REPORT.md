@@ -28,7 +28,7 @@ The latest automated run uses isolated H2; historical isolated MySQL results rem
 
 Commit and remote verification are recorded below after the push:
 
-- Local commit: `c8ab7b9` (to be replaced by the final amended commit hash after this report update)
-- Remote `main`: will be verified after push
+- Phase 9 delivery commit: `c92f1a60c9bfa611a6760e1576f9e7d8b8c9a200`
+- Remote `main` matched this hash during the Phase 9 push verification.
 
 **Phase 9 final status: closed.** Phase 10 was not started. Additional spend: INR 0.

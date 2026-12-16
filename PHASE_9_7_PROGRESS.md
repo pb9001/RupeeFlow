@@ -19,7 +19,7 @@
 
 `git diff --check` passed. Intended backend/frontend changes, isolated-test configuration, test schema, Phase 9 documentation and regression tests were selected for commit. The unrelated untracked file `r` was preserved and excluded. Ignored `backend/target`, `frontend/dist`, `frontend/node_modules` and local environment material were excluded. Temporary Maven repositories and settings were absent before staging.
 
-The successful Phase 9.6 backend and frontend checks were reused because no application code changed afterward. The final push verification records the local and remote commit IDs in the final report.
+The successful Phase 9.6 backend and frontend checks were reused because no application code changed afterward. The Phase 9 delivery commit was `c92f1a60c9bfa611a6760e1576f9e7d8b8c9a200`, and the push verification matched the same hash on remote `main`.
 
 ## Limitations
 
