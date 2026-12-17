@@ -18,7 +18,7 @@ public class SecurityConfig {
       request.getServletPath().startsWith("/api/auth/browser/") &&
       "POST".equals(request.getMethod()) &&
       !"1".equals(request.getHeader("X-RupeeFlow-Session")))).cors(c->c.configurationSource(corsConfigurationSource())).sessionManagement(c->c.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-   .authorizeHttpRequests(a->a.requestMatchers("/api/health","/api/auth/browser/**","/api/auth/register","/api/auth/login","/api/auth/refresh","/api/auth/forgot-password","/api/auth/reset-password").permitAll().requestMatchers("/api/admin/**").hasRole("ADMIN").requestMatchers("/api/users/me","/api/users/me/password","/api/auth/logout","/api/auth/password").authenticated().requestMatchers("/api/**").hasRole("USER").anyRequest().authenticated())
+   .authorizeHttpRequests(a->a.requestMatchers("/api/health","/api/auth/browser/**","/api/auth/register","/api/auth/login","/api/auth/refresh","/api/auth/forgot-password","/api/auth/reset-password").permitAll().requestMatchers("/api/admin/**").hasRole("ADMIN").requestMatchers("/api/users/me","/api/users/me/password","/api/auth/logout","/api/auth/password").authenticated().requestMatchers("/api/**").hasRole("USER").requestMatchers(request -> !request.getRequestURI().startsWith("/api/")).permitAll().anyRequest().authenticated())
    .exceptionHandling(e->e.authenticationEntryPoint((request,response,ex)->writeError(request,response,HttpStatus.UNAUTHORIZED,"Authentication required")).accessDeniedHandler((request,response,ex)->writeError(request,response,HttpStatus.FORBIDDEN,"Access denied")))
    .addFilterBefore(new JwtAuthenticationFilter(jwtService,sessions),UsernamePasswordAuthenticationFilter.class);
   return http.build();

@@ -51,6 +51,25 @@ class BackendQaTests {
   return json.readTree(call("GET",path,jwt,null,expected).body());
  }
  String email(){return UUID.randomUUID()+"@example.test";}
+ @Test void frontendShellIsPublicButApiRemainsProtected() throws Exception {
+  var root=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/"))
+    .GET().build();
+  var rootResponse=client.send(root,HttpResponse.BodyHandlers.ofString());
+  assertEquals(200,rootResponse.statusCode());
+  assertTrue(rootResponse.body().contains("<div id=\"root\">"));
+  var route=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/dashboard"))
+    .GET().build();
+  assertEquals(200,client.send(route,HttpResponse.BodyHandlers.ofString()).statusCode());
+  var missingAsset=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/assets/missing.js"))
+    .GET().build();
+  assertEquals(404,client.send(missingAsset,HttpResponse.BodyHandlers.ofString()).statusCode());
+  var protectedApi=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/users/me"))
+    .GET().build();
+  assertEquals(401,client.send(protectedApi,HttpResponse.BodyHandlers.ofString()).statusCode());
+  var unknownApi=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/not-a-route"))
+    .GET().build();
+  assertEquals(401,client.send(unknownApi,HttpResponse.BodyHandlers.ofString()).statusCode());
+ }
  Map<String,String> account(String email){return Map.of("fullName","QA user","email",email,"password",password);}
  JsonNode register(String email)throws Exception{return post("auth/register",null,account(email),201);}
  Map<String,String> refresh(JsonNode session){return Map.of("refreshToken",session.get("refreshToken").asString());}

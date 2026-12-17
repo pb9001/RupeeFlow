@@ -1,6 +1,46 @@
 # Phase 10.4 — Spring Boot Backend Deployment on Render
 
-Status: **unified same-origin deployment prepared; owner approval required before commit or deployment**.
+Status: **SPA/security fix complete; owner approval required before commit or deployment**.
+
+## Phase 10.4/10.5 SPA security fix
+
+### Root cause
+
+The homepage returned HTTP 401 because `SecurityConfig` ended its authorization
+rules with `anyRequest().authenticated()`. That rule applied to `/` and React
+client routes before `SpaForwardController` could forward them to `index.html`.
+
+### Fix
+
+- Kept the explicit public authentication and health endpoints unchanged.
+- Kept `/api/admin/**`, protected account endpoints, and all remaining `/api/**`
+  endpoints authenticated/role-restricted.
+- Permitted the non-API frontend resource/navigation space after the API rules,
+  including `/`, `index.html`, and React deep links.
+- Kept SPA forwarding limited to extensionless routes excluding the `api`
+  segment.
+- Added a missing-asset guard so dotted paths return 404 instead of the React
+  shell. Unknown `/api/**` requests therefore remain API security responses and
+  never return `index.html`.
+- Preserved JWT, CSRF, CORS, secure refresh-cookie, session, and role behavior.
+
+### Regression verification
+
+`BackendQaTests` now verifies public `/`, public `/dashboard`, missing asset 404,
+protected `/api/users/me` 401, and unknown API endpoint 401. Frontend lint and
+production build pass. Backend execution is currently blocked in this workspace:
+the Maven wrapper fails with `Cannot start maven from wrapper` and no system
+`mvn` executable is installed. No database was accessed.
+
+The previously observed cloud MySQL startup timeout remains an unresolved
+production reliability issue. Database timeout settings were not changed.
+
+Local Maven regression follow-up: the HTTP 500 was caused by the absent test-time
+`static/index.html`, not by authentication. Added a small test-only shell fixture;
+the production Dockerfile still supplies the real React build. BackendQaTests now
+passes 34/34, including missing assets returning 404 and protected/unknown APIs
+remaining outside the SPA fallback. The complete offline Maven suite was run with
+Temurin Java 21 and H2 only; no production database was accessed.
 
 No Render service was created or changed. No database was accessed, no backend was
 started, and no commit or push was performed. Budget remains ₹0.
