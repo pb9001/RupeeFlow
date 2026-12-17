@@ -42,6 +42,33 @@ passes 34/34, including missing assets returning 404 and protected/unknown APIs
 remaining outside the SPA fallback. The complete offline Maven suite was run with
 Temurin Java 21 and H2 only; no production database was accessed.
 
+## Render startup reliability investigation
+
+The deployed configuration already uses Render's dynamic `PORT`; Tomcat defaults
+to all interfaces, now made explicit with `server.address=0.0.0.0`. Confirmed
+configuration issues were the Hikari idle-time warning (`idleTimeout` defaulted
+to 600 seconds while `maxLifetime` was 540 seconds), absent bounded MySQL socket
+timeouts, and a one-millisecond Hikari initialization-fail timeout that did not
+provide a useful startup retry window. These are now corrected with explicit
+bounded connect/socket timeouts, a 30-second bounded initialization retry window,
+and idle timeout below max lifetime. The 15-second socket timeout remains the
+default because the observed successful handshake completed in about 8.9 seconds;
+it is configurable through `DB_SOCKET_TIMEOUT_MS` if Enzonic supplies evidence that
+cold-start handshakes need longer. A 60-second default would unnecessarily delay
+failure and conflicts with the 30-second bounded Hikari startup retry window.
+
+The 8.9-second successful MySQL connection is confirmed evidence that the
+database handshake can complete; it does not prove why Render's later port scan
+timed out. The remaining likely causes are startup timing under the 512 MB/0.1
+CPU allocation or an intermittent handshake delay. `/api/health` now verifies a
+live database connection and returns 503 until database readiness, so health is
+not falsely reported. No database records or timeout settings in the database
+were changed. Render logs covering the exact port-scan window are still required
+to establish whether Tomcat completed startup, restarted, or was OOM-killed. The
+unsupported hard 128 MB metaspace cap was removed; heap sizing remains bounded by
+the 55% MaxRAMPercentage setting without imposing an unmeasured metaspace ceiling.
+Targeted health tests now cover sanitized HTTP 200 and HTTP 503 responses.
+
 No Render service was created or changed. No database was accessed, no backend was
 started, and no commit or push was performed. Budget remains ₹0.
 
