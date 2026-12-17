@@ -10,7 +10,11 @@ public class SecurityConfig {
  @Bean SecurityFilterChain securityFilterChain(HttpSecurity http)throws Exception{
   // Only /auth/browser uses ambient credentials. Require the non-simple session header
   // for cookie operations; credentialed CORS allows the configured frontend origin only.
-  http.csrf(c->c.requireCsrfProtectionMatcher(request ->
+  http.headers(h -> h.httpStrictTransportSecurity(s -> s.includeSubDomains(true).maxAgeInSeconds(31536000)))
+   // Browser session mutations require the same-site refresh cookie and a custom
+   // X-RupeeFlow-Session header. A cross-site form cannot provide that header;
+   // requests without it remain subject to Spring Security CSRF protection.
+   .csrf(c->c.requireCsrfProtectionMatcher(request ->
       request.getServletPath().startsWith("/api/auth/browser/") &&
       "POST".equals(request.getMethod()) &&
       !"1".equals(request.getHeader("X-RupeeFlow-Session")))).cors(c->c.configurationSource(corsConfigurationSource())).sessionManagement(c->c.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

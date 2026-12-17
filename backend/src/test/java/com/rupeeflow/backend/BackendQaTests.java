@@ -624,8 +624,11 @@ class BackendQaTests {
   assertEquals(930,allowance.get("currentAvailableCash").asInt());
   assertEquals(120,allowance.get("periodSavingsContributions").asInt());
   int remainingDays=allowance.get("remainingDays").asInt();
-  assertEquals(new java.math.BigDecimal("450.00").divide(java.math.BigDecimal.valueOf(remainingDays),2,
-    java.math.RoundingMode.HALF_UP),new java.math.BigDecimal(allowance.get("allowance").asString()));
+  // JsonNode.asString() normalizes a numeric node's insignificant trailing zero
+  // (30.00 becomes 30.0). Compare the exact financial value without making
+  // BigDecimal scale part of the wire-format assertion.
+  assertEquals(0,new java.math.BigDecimal("450.00").divide(java.math.BigDecimal.valueOf(remainingDays),2,
+    java.math.RoundingMode.HALF_UP).compareTo(new java.math.BigDecimal(allowance.get("allowance").asString())));
 
   String zeroIncome=register(email()).get("accessToken").asString();
   long zeroExpenseCategory=post("categories",zeroIncome,categoryBody("Zero income expense","EXPENSE"),201).get("id").asLong();
