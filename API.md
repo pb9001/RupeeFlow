@@ -1,6 +1,33 @@
 # RupeeFlow API
 
-Base URL: `http://localhost:8080/api`
+Base URLs:
+
+- Local: `http://localhost:8080/api`
+- Production: `https://rupeeflow-xl2e.onrender.com/api`
+
+All production API calls use HTTPS. JSON API access tokens are sent as
+`Authorization: Bearer <access-token>`; browser session endpoints use the secure
+HttpOnly refresh cookie flow documented below.
+
+## Endpoint groups
+
+| Group | Endpoints |
+|---|---|
+| Health | `GET /health` |
+| Authentication | `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/refresh`, `/auth/forgot-password`, `/auth/reset-password` |
+| Browser sessions | `/auth/browser/login`, `/auth/browser/register`, `/auth/browser/refresh`, `/auth/browser/logout` |
+| User/profile | `/users/me`, `/profile`, `/income-sources`, `/income-sources/comparison` |
+| Core finance | `/dashboard/*`, `/transactions`, `/categories` |
+| Planning | `/budgets`, `/allowance`, `/savings-goals`, `/challenges`, `/bills`, `/splits` |
+| Notifications | `/notifications` |
+| Analytics | `/analytics/overview`, `/analytics/monthly`, `/analytics/trends`, `/analytics/categories`, `/analytics/insights*` |
+| Reports | `/reports/csv`, `/reports/pdf` |
+| Administration | `/admin/dashboard`, `/admin/users`, `/admin/categories`, `/admin/statistics`, `/admin/health` |
+
+Authentication, authorization, validation and date-range behavior are enforced
+by the backend. Unknown `/api` paths are not SPA routes and never return
+`index.html`. Password recovery returns a non-disclosing response; email delivery
+is not configured.
 
 ## Authentication
 

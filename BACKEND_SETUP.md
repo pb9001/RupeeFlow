@@ -51,3 +51,23 @@ The API listens on `http://localhost:8080/api`. The existing health endpoint rem
 ## Database compatibility
 
 The backend uses `spring.jpa.hibernate.ddl-auto=validate` and does not modify the MySQL schema. `rupeeflow_schema.sql` is authoritative. The test suite uses isolated H2 data and does not connect to the RupeeFlow database.
+
+## Verification and troubleshooting
+
+Use Java 21 and the Maven Wrapper:
+
+```powershell
+$env:JAVA_HOME="C:\path\to\temurin-21"
+.\mvnw.cmd -o test
+```
+
+The established suite contains 44 passing tests. It covers authentication,
+authorization, owner isolation, financial calculations, reports, SPA routes,
+static CSS/JavaScript MIME handling, missing assets, health readiness and token
+security. Frontend checks are run separately with `npm run lint` and
+`npm run build`.
+
+If startup is slow against a sleeping remote database, use the bounded production
+JDBC/Hikari settings rather than bypassing readiness or weakening TLS. Production
+requires `sslMode=VERIFY_IDENTITY`, schema validation and a live database for a
+healthy `/api/health` response. Render Free sleeping can still delay first use.
