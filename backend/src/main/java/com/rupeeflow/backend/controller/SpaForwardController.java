@@ -11,8 +11,8 @@ import java.io.IOException;
 public class SpaForwardController {
     @GetMapping({
         "/",
-        "/{path:^(?!api$)[^\\.]*$}",
-        "/{path:^(?!api$)[^\\.]*}/**"
+        "/{path:^(?!api$|assets$)[^\\.]*$}",
+        "/{path:^(?!api$|assets$)[^\\.]*}/**"
     })
     public String forwardToIndex(HttpServletRequest request, HttpServletResponse response) throws IOException {
         // A missing asset must remain a 404. In particular, do not turn a typo such

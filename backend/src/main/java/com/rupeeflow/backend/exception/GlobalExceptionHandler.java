@@ -4,6 +4,7 @@ import java.time.Instant; import java.util.*;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
  @ExceptionHandler(ResourceNotFoundException.class) ResponseEntity<ApiError> notFound(ResourceNotFoundException e,HttpServletRequest r){return error(HttpStatus.NOT_FOUND,e.getMessage(),r,null);}
+ @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class) ResponseEntity<ApiError> staticNotFound(org.springframework.web.servlet.resource.NoResourceFoundException e,HttpServletRequest r){return error(HttpStatus.NOT_FOUND,"Resource not found",r,null);}
  @ExceptionHandler(DuplicateResourceException.class) ResponseEntity<ApiError> conflict(DuplicateResourceException e,HttpServletRequest r){return error(HttpStatus.CONFLICT,e.getMessage(),r,null);}
  @ExceptionHandler(BadRequestException.class) ResponseEntity<ApiError> bad(BadRequestException e,HttpServletRequest r){return error(HttpStatus.BAD_REQUEST,e.getMessage(),r,null);}
  @ExceptionHandler(ForbiddenException.class) ResponseEntity<ApiError> forbidden(ForbiddenException e,HttpServletRequest r){return error(HttpStatus.FORBIDDEN,e.getMessage(),r,null);}

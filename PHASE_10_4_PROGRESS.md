@@ -72,6 +72,24 @@ Targeted health tests now cover sanitized HTTP 200 and HTTP 503 responses.
 No Render service was created or changed. No database was accessed, no backend was
 started, and no commit or push was performed. Budget remains ₹0.
 
+## Static resource serving fix
+
+The production bundle failure was caused by `SpaForwardController`'s nested
+extensionless catch-all mapping also matching `/assets/...`. Valid bundles were
+therefore intercepted before Spring MVC's static-resource handler; missing assets
+were converted to JSON errors by the global exception handler. The SPA mappings
+now exclude the `assets` path, and `NoResourceFoundException` is mapped to a
+sanitized HTTP 404. Deep-link routes continue to forward to `index.html`, while
+CSS and JavaScript resources use Spring's normal MIME-aware resource handling.
+
+Regression coverage uses actual CSS and JavaScript test resources and verifies
+HTTP 200 plus `text/css`/`text/javascript` content types, missing assets return
+404, deep links remain public, and protected/unknown API routes remain protected.
+The React production build completed successfully; the executable Spring Boot
+JAR was packaged locally and all 2 asset references in its `index.html` were
+present under `BOOT-INF/classes/static/assets/`. No generated frontend build
+artifacts are tracked.
+
 ## Unified same-origin architecture
 
 Added the repository-root `Dockerfile` for one Render Free Docker Web Service. Its

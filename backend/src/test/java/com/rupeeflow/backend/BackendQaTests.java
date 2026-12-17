@@ -60,6 +60,16 @@ class BackendQaTests {
   var route=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/dashboard"))
     .GET().build();
   assertEquals(200,client.send(route,HttpResponse.BodyHandlers.ofString()).statusCode());
+  var css=client.send(HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/assets/test.css"))
+    .GET().build(),HttpResponse.BodyHandlers.ofString());
+  assertEquals(200,css.statusCode());
+  assertTrue(css.headers().firstValue("Content-Type").orElse("").startsWith("text/css"));
+  assertEquals(".test { color: red; }",css.body().trim());
+  var javascript=client.send(HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/assets/test.js"))
+    .GET().build(),HttpResponse.BodyHandlers.ofString());
+  assertEquals(200,javascript.statusCode());
+  assertTrue(javascript.headers().firstValue("Content-Type").orElse("").startsWith("text/javascript"));
+  assertEquals("console.log('test');",javascript.body().trim());
   var missingAsset=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/assets/missing.js"))
     .GET().build();
   assertEquals(404,client.send(missingAsset,HttpResponse.BodyHandlers.ofString()).statusCode());
