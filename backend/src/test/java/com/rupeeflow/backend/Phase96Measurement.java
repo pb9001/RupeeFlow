@@ -18,7 +18,7 @@ class Phase96Measurement extends BackendQaTests {
   assertTrue(pool.getJdbcUrl().startsWith("jdbc:h2:mem:qa"));
   com.rupeeflow.backend.service.AuthService.class.getMethod("logoutBrowser",String.class,Long.class,String.class);
   String address=email(),jwt=register(address).get("accessToken").asString();
-  long uid=users.findByEmailIgnoreCase(address).orElseThrow().getId();
+  long uid=users.findByEmailNormalizedAndRole(address.toLowerCase(java.util.Locale.ROOT),com.rupeeflow.backend.enums.Role.USER).orElseThrow().getId();
   long cat=post("categories",jwt,categoryBody("RF96 expense","EXPENSE"),201).get("id").asLong();
   sql.update("insert into transactions(user_id,category_id,type,amount,description,transaction_date,created_at,updated_at) select ?,?,'EXPENSE',1,'RF96',current_date,current_timestamp,current_timestamp from system_range(1,5000)",uid,cat);
   sql.update("insert into savings_goals(user_id,name,target_amount,status,created_at,updated_at) select ?,concat('RF96-',x),100,'ACTIVE',current_timestamp,current_timestamp from system_range(1,100)",uid);

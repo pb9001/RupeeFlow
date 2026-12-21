@@ -1,16 +1,13 @@
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import { Loader } from '../components/common/Loader'
-import { Button } from '../components/common/Button'
-import { ErrorState } from '../components/common/ErrorState'
+import { ConnectionState } from '../components/common/ConnectionState'
 
 export function SessionBoundary() {
   const auth = useAuth()
   const navigate = useNavigate()
-  if (auth.status === 'restoring') return <main className="session-screen"><Loader label="Checking your session…" /></main>
-  if (auth.status === 'unavailable') return <main className="session-screen">
-    <ErrorState title="Could not load your account" onRetry={auth.restore}>{auth.message}</ErrorState>
-    <Button variant="secondary" onClick={async () => { await auth.logout(); navigate('/login', { replace: true }) }}>Sign out</Button></main>
+  if (auth.status === 'restoring') return <ConnectionState key="restoring" />
+  if (auth.status === 'unavailable') return <ConnectionState key="unavailable" message={auth.message} onRetry={auth.restore}
+    onLogout={async () => { await auth.logout(); navigate('/login', { replace: true }) }} />
   return <Outlet />
 }
 

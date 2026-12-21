@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { ArrowRight } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -13,7 +13,7 @@ import { requestReset, resetPassword } from '../../services/authApi'
 const content = {
   login: ['Welcome back.', 'Sign in to your RupeeFlow account.', 'Sign in'],
   register: ['Create your account.', 'Start tracking your money with RupeeFlow.', 'Create account'],
-  forgot: ['Forgot your password?', 'Request a password reset for your account. Recovery email delivery is pending configuration.', 'Request password reset'],
+  forgot: ['Forgot your password?', 'Enter your email and we will send secure reset instructions.', 'Request password reset'],
   reset: ['Reset your password.', 'Enter your reset token and choose a new password.', 'Reset password'],
 }
 
@@ -30,10 +30,13 @@ const newPasswordRules = {
 export function AuthForm({ mode }) {
   const auth = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const pending = useRef(null)
   useEffect(() => () => pending.current?.abort(), [])
   const [recoveryRequested, setRecoveryRequested] = useState(false)
-  const { register, handleSubmit, getValues, setError, formState: { errors, isSubmitting } } = useForm()
+  const { register, handleSubmit, getValues, setError, formState: { errors, isSubmitting } } = useForm({
+    defaultValues: mode === 'reset' ? { token: searchParams.get('token') || '' } : undefined,
+  })
   const creating = mode === 'register'
   const resetting = mode === 'reset'
   const signingIn = mode === 'login'
@@ -86,7 +89,7 @@ export function AuthForm({ mode }) {
             },
             ...(creating && { maxLength: { value: 255, message: 'Use at most 255 characters.' } }),
           })} />}
-        {resetting && <Input label="Reset token" type="password" autoComplete="off" spellCheck={false}
+        {resetting && !searchParams.get('token') && <Input label="Reset token" type="password" autoComplete="off" spellCheck={false}
           error={errors.token?.message} {...register('token', nonBlank('your reset token'))} />}
         {mode !== 'forgot' && <PasswordInput label={resetting ? 'New password' : 'Password'} autoComplete={signingIn ? 'current-password' : 'new-password'}
           hint={signingIn ? undefined : 'Use 8 to 72 characters.'} error={errors[passwordName]?.message}

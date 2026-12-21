@@ -5,5 +5,5 @@ headers:
   Content-Type: application/json
 body:
   type: text
-  content: '{"email":"example@rupeeflow.local","password":"{{examplePassword}}"}'
+  content: '{"email":"example@rupeeflow.local","password":"{{examplePassword}}","role":"USER"}'
 order: 2000

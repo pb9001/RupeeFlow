@@ -81,6 +81,7 @@ class BackendQaTests {
   assertEquals(401,client.send(unknownApi,HttpResponse.BodyHandlers.ofString()).statusCode());
  }
  Map<String,String> account(String email){return Map.of("fullName","QA user","email",email,"password",password);}
+ Map<String,String> withRole(Map<String,String> fields,String role){var request=new HashMap<>(fields);request.put("role",role);return request;}
  JsonNode register(String email)throws Exception{return post("auth/register",null,account(email),201);}
  Map<String,String> refresh(JsonNode session){return Map.of("refreshToken",session.get("refreshToken").asString());}
  List<List<String>> parseCsv(String text) {
@@ -105,9 +106,9 @@ class BackendQaTests {
   String label="O'Brien <Finance & QA>";
   var session=post("auth/register",null,Map.of("email",first,"password",password,"fullName",label),201);
   register(second);
-  String hash=users.findByEmailIgnoreCase(first).orElseThrow().getPasswordHash();
+  String hash=users.findByEmailNormalizedAndRole(first.toLowerCase(java.util.Locale.ROOT),com.rupeeflow.backend.enums.Role.USER).orElseThrow().getPasswordHash();
   assertTrue(hash.startsWith("$2") && encoder.matches(password,hash));
-  assertFalse(hash.equals(users.findByEmailIgnoreCase(second).orElseThrow().getPasswordHash()));
+  assertFalse(hash.equals(users.findByEmailNormalizedAndRole(second.toLowerCase(java.util.Locale.ROOT),com.rupeeflow.backend.enums.Role.USER).orElseThrow().getPasswordHash()));
   var me=get("users/me",session.get("accessToken").asString(),200);
   assertEquals(label,me.get("fullName").asString());
   assertFalse(me.has("passwordHash") || me.has("password") || me.has("refreshToken"));
@@ -116,9 +117,9 @@ class BackendQaTests {
  @Test void sessionLifecycle()throws Exception {
   String owner=email(); var session=register(owner); String jwt=session.get("accessToken").asString();
   post("auth/register",null,account(owner),409);
-  post("auth/login",null,Map.of("email",owner,"password",password),200);
+  post("auth/login",null,Map.of("email",owner,"password",password,"role","USER"),200);
   for(String address:List.of(owner,email()))
-   post("auth/login",null,Map.of("email",address,"password","wrong"),401);
+   post("auth/login",null,Map.of("email",address,"password","wrong","role","USER"),401);
   assertEquals("/api/admin/users",get("admin/users",jwt,403).get("path").asString());
   assertEquals("/api/admin/users",get("admin/users",null,401).get("path").asString());
   var other=register(email());
@@ -129,24 +130,24 @@ class BackendQaTests {
   post("auth/refresh",null,refresh(rotated),401);
   post("auth/refresh",null,Map.of("refreshToken","invalid"),401);
   get("users/me",jwt,401);
-  jwt=post("auth/login",null,account(owner),200).get("accessToken").asString();
+  jwt=post("auth/login",null,withRole(account(owner),"USER"),200).get("accessToken").asString();
   call("PATCH","auth/password",jwt,Map.of("currentPassword",password,"newPassword",password+"1"),204);
-  post("auth/login",null,Map.of("email",owner,"password",password),401);
+  post("auth/login",null,Map.of("email",owner,"password",password,"role","USER"),401);
  }
 
 
  @Test void protectedAdministratorsAndRevokedSessions() throws Exception {
   String adminEmail=email(), secondAdminEmail=email(), memberEmail=email();
   register(adminEmail);
-  var admin=users.findByEmailIgnoreCase(adminEmail).orElseThrow();
+  var admin=users.findByEmailNormalizedAndRole(adminEmail.toLowerCase(java.util.Locale.ROOT),com.rupeeflow.backend.enums.Role.USER).orElseThrow();
   admin.setRole(com.rupeeflow.backend.enums.Role.ADMIN);
   users.save(admin);
-  String administrator=post("auth/login",null,account(adminEmail),200).get("accessToken").asString();
+  String administrator=post("auth/login",null,withRole(account(adminEmail),"ADMIN"),200).get("accessToken").asString();
   register(secondAdminEmail);
-  var secondAdmin=users.findByEmailIgnoreCase(secondAdminEmail).orElseThrow();
+  var secondAdmin=users.findByEmailNormalizedAndRole(secondAdminEmail.toLowerCase(java.util.Locale.ROOT),com.rupeeflow.backend.enums.Role.USER).orElseThrow();
   secondAdmin.setRole(com.rupeeflow.backend.enums.Role.ADMIN);
   users.save(secondAdmin);
-  String secondAdministrator=post("auth/login",null,account(secondAdminEmail),200).get("accessToken").asString();
+  String secondAdministrator=post("auth/login",null,withRole(account(secondAdminEmail),"ADMIN"),200).get("accessToken").asString();
   var fields=new HashMap<>(account(memberEmail));
   fields.put("role","ADMIN");
   fields.put("status","INACTIVE");
@@ -172,18 +173,18 @@ class BackendQaTests {
   call("PATCH",status+"INACTIVE",administrator,null,200);
   get("users/me",token,401);
   post("auth/refresh",null,refresh(member),401);
-  post("auth/login",null,account(memberEmail),401);
+  post("auth/login",null,withRole(account(memberEmail),"USER"),401);
   call("PATCH",status+"ACTIVE",administrator,null,200);
   get("users/me",token,401);
   post("auth/refresh",null,refresh(member),401);
-  var fresh=post("auth/login",null,account(memberEmail),200);
+  var fresh=post("auth/login",null,withRole(account(memberEmail),"USER"),200);
   String access=fresh.get("accessToken").asString();
-  var passwordUser=users.findByEmailIgnoreCase(memberEmail).orElseThrow();
+  var passwordUser=users.findByEmailNormalizedAndRole(memberEmail.toLowerCase(java.util.Locale.ROOT),com.rupeeflow.backend.enums.Role.USER).orElseThrow();
   assertFalse(password.equals(passwordUser.getPasswordHash()));
   assertTrue(encoder.matches(password,passwordUser.getPasswordHash()));
   call("PATCH","users/me/password",access,Map.of("currentPassword","wrong","newPassword",password+"2"),400);
   call("PATCH","users/me/password",access,Map.of("currentPassword",password,"newPassword",password+"2"),204);
-  passwordUser=users.findByEmailIgnoreCase(memberEmail).orElseThrow();
+  passwordUser=users.findByEmailNormalizedAndRole(memberEmail.toLowerCase(java.util.Locale.ROOT),com.rupeeflow.backend.enums.Role.USER).orElseThrow();
   assertTrue(encoder.matches(password+"2",passwordUser.getPasswordHash()));
   assertFalse(encoder.matches(password,passwordUser.getPasswordHash()));
   get("users/me",access,401);
@@ -193,10 +194,10 @@ class BackendQaTests {
  @Test void adminCategoriesMetricsAndConcurrentDeactivation() throws Exception {
   String address=email();
   register(address);
-  var admin=users.findByEmailIgnoreCase(address).orElseThrow();
+  var admin=users.findByEmailNormalizedAndRole(address.toLowerCase(java.util.Locale.ROOT),com.rupeeflow.backend.enums.Role.USER).orElseThrow();
   admin.setRole(com.rupeeflow.backend.enums.Role.ADMIN);
   users.save(admin);
-  String jwt=post("auth/login",null,account(address),200).get("accessToken").asString();
+  String jwt=post("auth/login",null,withRole(account(address),"ADMIN"),200).get("accessToken").asString();
   var member=register(email());
   String userToken=member.get("accessToken").asString();
   get("transactions",jwt,403);
@@ -319,11 +320,11 @@ class BackendQaTests {
 
  @Test void recoveryLifecycle()throws Exception {
   String address=email();register(address);
-  assertEquals(post("auth/forgot-password",null,Map.of("email",address),200),
-    post("auth/forgot-password",null,Map.of("email",email()),200));
+  assertEquals(post("auth/forgot-password",null,Map.of("email",address,"role","USER"),200),
+    post("auth/forgot-password",null,Map.of("email",email(),"role","USER"),200));
   for(boolean expired:List.of(true,false)){
    String raw=UUID.randomUUID().toString();var token=new PasswordResetToken();
-   token.setTokenHash(TokenHash.sha256(raw));token.setUser(users.findByEmailIgnoreCase(address).orElseThrow());
+   token.setTokenHash(TokenHash.sha256(raw));token.setUser(users.findByEmailNormalizedAndRole(address.toLowerCase(java.util.Locale.ROOT),com.rupeeflow.backend.enums.Role.USER).orElseThrow());
    token.setExpiresAt(LocalDateTime.now().plusHours(expired?-1:1));resets.save(token);
    var body=Map.of("token",raw,"newPassword",password+"2");
    call("POST","auth/reset-password",null,body,expired?400:200);
@@ -334,7 +335,7 @@ class BackendQaTests {
  @Test void expiredSession()throws Exception {
   String address=email();
   var session=register(address);
-  var token=refreshTokens.findByUserIdAndRevokedAtIsNull(users.findByEmailIgnoreCase(address).orElseThrow().getId()).getFirst();
+  var token=refreshTokens.findByUserIdAndRevokedAtIsNull(users.findByEmailNormalizedAndRole(address.toLowerCase(java.util.Locale.ROOT),com.rupeeflow.backend.enums.Role.USER).orElseThrow().getId()).getFirst();
   token.setExpiresAt(LocalDateTime.now().minusSeconds(1));
   refreshTokens.save(token);
   post("auth/refresh",null,refresh(session),401);

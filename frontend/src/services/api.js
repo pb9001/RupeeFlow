@@ -9,6 +9,19 @@ const options = {
 function apiError(error) {
   const response = error.response
   const body = response?.data
+  if (!response || response.status >= 500 || typeof body === 'string' && /^\s*</.test(body)) {
+    return Object.assign(new Error(error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'
+      ? 'The connection took too long. The service may still be starting. Please try again when you’re ready.'
+      : 'RupeeFlow is temporarily unreachable. The service may be starting, or your connection may be interrupted. Please try again.'), { status: response?.status, kind: 'connection' })
+  }
+  if (error.config?.url?.startsWith('/auth/')) {
+    const message = response.status === 401 || response.status === 403 ? 'Your credentials could not be verified.'
+      : response.status === 409 ? 'This email is already registered.'
+        : response.status === 429 ? 'Too many attempts. Please wait before trying again.'
+          : error.config.url === '/auth/reset-password' ? 'The reset token is invalid or expired, or the new password cannot be used.'
+            : 'Check your details and try again.'
+    return Object.assign(new Error(message), { status: response.status, fieldErrors: {} })
+  }
   const message = typeof body?.message === 'string' ? body.message :
     response ? 'The request could not be completed.' : 'Could not reach RupeeFlow. Check your connection and try again.'
   return Object.assign(new Error(message), { status: response?.status, fieldErrors: body?.fieldErrors || {} })
@@ -16,7 +29,13 @@ function apiError(error) {
 
 // Public auth calls never enter the bearer-token retry interceptor.
 export const publicApi = axios.create(options)
-publicApi.interceptors.response.use(undefined, error => Promise.reject(apiError(error)))
+function rejectHtml(response) {
+  if (typeof response.data === 'string' && (/^\s*</.test(response.data) || response.headers['content-type']?.includes('text/html'))) {
+    throw Object.assign(new Error('RupeeFlow returned an unexpected response. Please try connecting again.'), { kind: 'connection' })
+  }
+  return response
+}
+publicApi.interceptors.response.use(rejectHtml, error => Promise.reject(apiError(error)))
 export const api = axios.create(options)
 
 let session = null
@@ -49,11 +68,26 @@ channel?.addEventListener('message', ({ data }) => {
 })
 
 // Credential-changing requests share one same-origin lock across tabs.
-export function browserRequest(path, body, signal, accessToken) {
+export async function browserRequest(path, body, signal, accessToken) {
+  // Bound the cross-tab lock wait as well as the HTTP request. Never replay a login.
+  const controller = new AbortController()
+  let timedOut = false
+  const cancel = () => controller.abort()
+  if (signal?.aborted) controller.abort()
+  signal?.addEventListener('abort', cancel, { once: true })
+  const timer = setTimeout(() => { timedOut = true; controller.abort() }, 15000)
   const send = () => publicApi.post('/auth/browser/' + path, body, {
-    signal, withCredentials: true, headers: { 'X-RupeeFlow-Session': '1', ...(accessToken && { Authorization: 'Bearer ' + accessToken }) },
+    signal: controller.signal, withCredentials: true, headers: { 'X-RupeeFlow-Session': '1', ...(accessToken && { Authorization: 'Bearer ' + accessToken }) },
   }).then(response => response.data)
-  return navigator.locks ? navigator.locks.request('rupeeflow-session', send) : send()
+  try {
+    return await (navigator.locks ? navigator.locks.request('rupeeflow-session', { signal: controller.signal }, send) : send())
+  } catch (error) {
+    if (timedOut) throw Object.assign(new Error('The connection took too long. The service may still be starting. Please try again when you’re ready.'), { kind: 'connection' })
+    throw error
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', cancel)
+  }
 }
 
 function applyTokens(current, data) {
@@ -113,7 +147,7 @@ api.interceptors.request.use(config => {
 
 api.interceptors.response.use(response => {
   if (response.config.sessionId !== currentSessionId()) throw new Error('Session changed.')
-  return response
+  return rejectHtml(response)
 }, async error => {
   const config = error.config
   const current = session

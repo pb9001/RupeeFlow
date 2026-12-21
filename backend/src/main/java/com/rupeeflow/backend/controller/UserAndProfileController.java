@@ -9,7 +9,7 @@ public class UserAndProfileController {
  public UserAndProfileController(UserAndProfileService service,AuthService authService,IncomeComparisonService incomeComparison){this.service=service;this.authService=authService;this.incomeComparison=incomeComparison;}
  @GetMapping("/api/users/me") public UserResponse me(Authentication a){return service.me(a);}
  @PutMapping("/api/users/me") public UserResponse updateMe(Authentication a,@Valid @RequestBody UpdateUserRequest r){return service.updateMe(a,r);}
- @PatchMapping("/api/users/me/password") public ResponseEntity<Void> password(Authentication a,@Valid @RequestBody ChangePasswordRequest r){authService.changePassword(a.getName(),r);return ResponseEntity.noContent().build();}
+ @PatchMapping("/api/users/me/password") public ResponseEntity<Void> password(Authentication a,@Valid @RequestBody ChangePasswordRequest r){authService.changePassword(Long.valueOf(a.getName()),r);return ResponseEntity.noContent().build();}
  @DeleteMapping("/api/users/me") public ResponseEntity<Void> deleteMe(Authentication a){service.deleteMe(a);return ResponseEntity.noContent().build();}
  @GetMapping("/api/profile") public ProfileResponse profile(Authentication a){return service.getProfile(a);}
  @PutMapping("/api/profile") public ProfileResponse updateProfile(Authentication a,@Valid @RequestBody ProfileRequest r){return service.putProfile(a,r);}

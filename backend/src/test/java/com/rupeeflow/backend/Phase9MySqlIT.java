@@ -32,9 +32,10 @@ import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 @ActiveProfiles("mysql-test")
+@org.springframework.test.annotation.DirtiesContext(classMode=org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
 @ContextConfiguration(initializers=Phase9MySqlIT.ConnectionPreflight.class)
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties={
-    "spring.datasource.url=jdbc:mysql://localhost:3306/rupeeflow_test",
+    "spring.datasource.url=jdbc:mysql://localhost:${RF_TEST_PORT:3306}/rupeeflow_test",
     "spring.datasource.username=rupeeflow_test_user", "spring.datasource.password=${DB_TEST_PASSWORD}",
     "spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver", "spring.sql.init.mode=never",
     "spring.jpa.hibernate.ddl-auto=validate", "rupeeflow.scheduler.enabled=false", "server.address=127.0.0.1"})
@@ -42,7 +43,7 @@ class Phase9MySqlIT {
     public static class ConnectionPreflight implements ApplicationContextInitializer<ConfigurableApplicationContext> {
         @Override public void initialize(ConfigurableApplicationContext context) {
             Environment environment=context.getEnvironment();
-            String url="jdbc:mysql://localhost:3306/rupeeflow_test";
+            String url=expectedUrl();
             String username="rupeeflow_test_user";
             if (!url.equals(environment.getProperty("spring.datasource.url"))
                     || !username.equals(environment.getProperty("spring.datasource.username"))) {
@@ -57,10 +58,59 @@ class Phase9MySqlIT {
                         || !"rupeeflow_test_user@localhost".equals(result.getString(2))) {
                     throw new IllegalStateException("Phase 9 preflight: unexpected connected database or account");
                 }
+                assertRestrictedTestGrants(connection);
+                assertDisposableDirectory(connection);
             } catch (SQLException failure) {
                 throw new IllegalStateException("Phase 9 preflight: direct JDBC failed after checking both process variables and Spring bindings. SQLState="
                         +failure.getSQLState()+" vendorCode="+failure.getErrorCode());
             }
+        }
+
+        public static void checkForPhase123(Environment environment) {
+            String url=expectedUrl(), username="rupeeflow_test_user";
+            if(!url.equals(environment.getProperty("spring.datasource.url"))||!username.equals(environment.getProperty("spring.datasource.username")))
+                throw new IllegalStateException("Phase 12.3 preflight: unexpected JDBC target/account");
+            String password=checkSecret(environment,"DB_TEST_PASSWORD","spring.datasource.password");
+            checkSecret(environment,"JWT_TEST_SECRET","rupeeflow.jwt.secret");
+            try(var connection=DriverManager.getConnection(url,username,password);var statement=connection.createStatement();var result=statement.executeQuery("SELECT DATABASE(), CURRENT_USER()")){
+                if(!result.next()||!"rupeeflow_test".equals(result.getString(1))||!result.getString(2).startsWith("rupeeflow_test_user@"))
+                    throw new IllegalStateException("Phase 12.3 preflight: connected database/account mismatch");
+                assertRestrictedTestGrants(connection);
+                assertDisposableDirectory(connection);
+            }catch(SQLException failure){throw new IllegalStateException("Phase 12.3 preflight JDBC verification failed; SQLState="+failure.getSQLState()+" vendorCode="+failure.getErrorCode());}
+        }
+
+        public static String expectedUrl() {
+            String port=System.getenv("RF_TEST_PORT");
+            if(port==null) return "jdbc:mysql://localhost:3306/rupeeflow_test";
+            if(!port.matches("[0-9]{5}") || Integer.parseInt(port)<49152 || Integer.parseInt(port)>65535)
+                throw new IllegalStateException("Disposable test port must be in 49152..65535");
+            return "jdbc:mysql://localhost:"+port+"/rupeeflow_test";
+        }
+        private static void assertDisposableDirectory(java.sql.Connection connection) throws SQLException {
+            if(System.getenv("RF_TEST_PORT")==null) return;
+            String expected=System.getenv("RF_TEST_DATADIR");
+            if(expected==null || !expected.replace('\\','/').matches("(?i).*/RupeeFlow-Phase123-[0-9a-f-]{36}/data/?"))
+                throw new IllegalStateException("Disposable datadir confirmation missing");
+            try(var statement=connection.createStatement();var result=statement.executeQuery("SELECT @@datadir")) {
+                if(!result.next() || !java.nio.file.Path.of(expected).toAbsolutePath().normalize().equals(java.nio.file.Path.of(result.getString(1)).toAbsolutePath().normalize()))
+                    throw new IllegalStateException("Disposable database directory mismatch");
+            }
+        }
+
+        private static void assertRestrictedTestGrants(java.sql.Connection connection) throws SQLException {
+            boolean hasDatabaseGrant=false;
+            try(var statement=connection.createStatement();var grants=statement.executeQuery("SHOW GRANTS")) {
+                while(grants.next()) {
+                    String grant=grants.getString(1).toLowerCase(Locale.ROOT);
+                    boolean usage=grant.matches("(?s)^grant\\s+usage\\s+on\\s+\\*\\.\\*\\s+to\\s+.+$");
+                    boolean testSchema=grant.matches("(?s)^grant\\s+.+\\s+on\\s+`?rupeeflow_test`?\\.\\*\\s+to\\s+.+$");
+                    if(testSchema) hasDatabaseGrant=true;
+                    if((!usage&&!testSchema)||grant.contains("with grant option"))
+                        throw new IllegalStateException("MySQL test account has a grant outside the restricted dedicated-schema scope");
+                }
+            }
+            if(!hasDatabaseGrant) throw new IllegalStateException("MySQL test account lacks a database-scoped grant for rupeeflow_test");
         }
 
         private static String checkSecret(Environment environment,String variable,String property) {
@@ -105,7 +155,7 @@ class Phase9MySqlIT {
 
     @BeforeEach void setup() throws Exception {
         identity();
-        assertEquals(18,count("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB'"));
+        assertEquals(19,count("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB'"));
         assertEquals(24,count("SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema=DATABASE()"));
         assertEquals(16,count("SELECT COUNT(*) FROM categories WHERE user_id IS NULL"));
         api.port=port;
@@ -113,7 +163,7 @@ class Phase9MySqlIT {
         String email=api.email();
         jwt=api.register(email).get("accessToken").asString();
         user=db.queryForObject("SELECT id FROM users WHERE email=?",Long.class,email);
-        auth=new UsernamePasswordAuthenticationToken(email,null);
+        auth=new UsernamePasswordAuthenticationToken(String.valueOf(user),null);
         category=db.queryForObject("SELECT id FROM categories WHERE user_id IS NULL AND name='Food'",Long.class);
     }
 

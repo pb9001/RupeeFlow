@@ -14,12 +14,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
    try {
     Claims claims=jwtService.parse(header.substring(7)).getPayload();
     Long sid=claims.get("sid",Long.class), uid=claims.get("uid",Long.class);
-    if(sid!=null && uid!=null && claims.getExpiration()!=null)
+    if(sid!=null && uid!=null && claims.getExpiration()!=null && String.valueOf(uid).equals(claims.getSubject()))
      sessions.activePrincipal(sid,uid,java.time.LocalDateTime.now())
       .filter(user -> ("ROLE_"+user.getRole().name()).equals(claims.get("role")))
       .ifPresent(user -> {
       var role=new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_"+user.getRole().name());
-      var auth=new UsernamePasswordAuthenticationToken(user.getEmail(),null,java.util.List.of(role));
+      var auth=new UsernamePasswordAuthenticationToken(String.valueOf(user.getId()),null,java.util.List.of(role));
       SecurityContextHolder.getContext().setAuthentication(auth);
      });
    } catch(io.jsonwebtoken.JwtException | IllegalArgumentException invalid) {

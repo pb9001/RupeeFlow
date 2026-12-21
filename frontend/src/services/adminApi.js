@@ -11,6 +11,8 @@ export const getAdminHealth = read('health')
 
 export const setAdminUserStatus = (id, status) =>
   api.patch(`/admin/users/${id}/status`, null, { ...write, params: { status } })
+export const getAdminUserDependencies = id => api.get(`/admin/users/${id}/dependencies`, write).then(response => response.data)
+export const deleteAdminUser = id => api.delete(`/admin/users/${id}`, write).then(response => response.data)
 export const createAdminCategory = fields => api.post('/admin/categories', fields, write)
 export const updateAdminCategory = (id, fields) => api.put(`/admin/categories/${id}`, fields, write)
 export const archiveAdminCategory = id => api.delete(`/admin/categories/${id}`, write)

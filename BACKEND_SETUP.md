@@ -42,15 +42,26 @@ The API listens on `http://localhost:8080/api`. The existing health endpoint rem
 - Browser login/register/refresh/logout use `/api/auth/browser/*`.
 - Browser requests require `X-RupeeFlow-Session: 1` and a trusted credentialed origin.
 - Browser refresh credentials use an HttpOnly `rf_refresh` cookie scoped to `/api/auth/browser`; raw refresh tokens are not returned to browser JavaScript.
+- Login and password recovery are role-aware and include `role: USER` or `role: ADMIN`; public registration remains USER-only.
+- JWT subjects and authenticated principals identify immutable numeric account IDs; email is not used for authorization lookups.
 - Refresh secrets are stored only as SHA-256 hashes and are rotated in place on the stable refresh-session row.
 - `Secure` is environment-configurable. Use `true` only with HTTPS; use `false` for local HTTP.
 - `SameSite=Strict` and credentialed CORS are used. Browser POST CSRF protection requires either the custom session header or the configured CSRF matcher.
 - Password reset tokens are hashed, expire, and are single-use.
 - Password recovery responses do not disclose account existence or reset tokens. Password recovery email delivery is not configured.
+- Password changes, resets and USER registration serialize by normalized email using an InnoDB row lock held through transaction commit/rollback. The same lock covers the case where the counterpart role row does not yet exist.
 
 ## Database compatibility
 
-The backend uses `spring.jpa.hibernate.ddl-auto=validate` and does not modify the MySQL schema. `rupeeflow_schema.sql` is authoritative. The test suite uses isolated H2 data and does not connect to the RupeeFlow database.
+The backend uses `spring.jpa.hibernate.ddl-auto=validate` and does not modify the MySQL schema. `rupeeflow_schema.sql` is authoritative. The default test suite uses isolated H2 data and does not connect to the RupeeFlow database. The manual MySQL migration and concurrency checks are opt-in and hard-pinned to local `rupeeflow_test` with the `rupeeflow_test_user` account; the disposable legacy migration exercise is documented at `backend/src/test/resources/mysql/phase123/README.md`.
+
+### Phase 12.3 migration and session cutover
+
+For a **local development `rupeeflow` database still on the legacy schema** (including startup failure `missing table [email_operation_locks]`), use the [owner-approved local migration workflow](backend/scripts/LOCAL-PHASE123-MIGRATION.md). It verifies local server identity, creates and restore-checks a private backup, and requires an exact approval before applying the verified SQL. It does not modify production or `rupeeflow_test`; keep Hibernate `ddl-auto=validate`.
+
+`backend/src/main/resources/db/migration/V12_3_email_role_identity.sql` is a manually operated MySQL 8.0+ migration. It has hard preflight/backfill/postflight guards, blocks non-ASCII/control email values for explicit normalization review, identifies the old email-only unique index from full index metadata rather than assuming its name, installs the composite key before dropping the old key, creates the InnoDB email-operation lock table, and then revokes all active refresh sessions. Run during a maintenance window with the application stopped, after a verified backup and restore rehearsal. MySQL DDL implicitly commits, so a failure can leave partial schema changes; do not blindly rerun. Restore the pre-migration backup or manually reconcile after inspecting the exact schema state.
+
+Old access JWTs fail validation because they lack the new account-ID subject, uid and active-session binding. The migration revokes old refresh sessions so they cannot mint new-format access tokens; all users must sign in again after cutover. A schema-only rollback does not restore revoked sessions, and restoring the old email uniqueness rule requires resolving any same-email USER/ADMIN pairs first.
 
 ## Verification and troubleshooting
 

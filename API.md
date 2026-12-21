@@ -136,7 +136,7 @@ Browser clients use the following cookie-authenticated endpoints:
 
 Browser requests must include `X-RupeeFlow-Session: 1`, `Content-Type` where applicable, and a configured trusted origin. Browser responses set an HttpOnly `rf_refresh` cookie scoped to `/api/auth/browser`; they do not include the raw refresh token in JSON.
 
-Set `TRUSTED_FRONTEND_ORIGIN` to the exact frontend origin and `BROWSER_COOKIE_SECURE=true` only for HTTPS production. Use `false` for local HTTP development. The cookie uses `SameSite=Strict` and is cleared by logout.
+Set `TRUSTED_FRONTEND_ORIGIN` to the exact frontend origin and `BROWSER_COOKIE_SECURE=true` only for HTTPS production. Use `false` for local HTTP development. The cookie uses `SameSite=Strict` and is cleared by logout. Login and password recovery require an explicit `role` (`USER` or `ADMIN`); public registration is USER-only.
 
 ## JSON authentication contract
 

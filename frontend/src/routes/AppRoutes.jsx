@@ -7,6 +7,7 @@ import { LandingPage } from '../pages/public/LandingPage'
 import { PublicNotice } from '../pages/public/PublicNotice'
 import { AuthLayout } from '../layouts/AuthLayout'
 import { AuthForm } from '../pages/auth/AuthForm'
+import { LoginPage } from '../pages/auth/LoginPage'
 import { AccountPage } from '../pages/auth/AccountPage'
 import { OnboardingPage } from '../pages/user/onboarding/OnboardingPage'
 import { UserLayout } from '../layouts/UserLayout'
@@ -111,9 +112,12 @@ export function AppRoutes() {
           <Route path="admin/profile" element={<Suspense fallback={<Loader />}><AdminProfilePage /></Suspense>} />
         </Route>
       </Route>
+      <Route element={<GuestOnly />}>
+        <Route path="login" element={<LoginPage />} />
+      </Route>
       <Route element={<AuthLayout />}>
         <Route element={<GuestOnly />}>
-          {[['login', 'login'], ['register', 'register'], ['forgot-password', 'forgot'], ['reset-password', 'reset']].map(([path, mode]) =>
+          {[['register', 'register'], ['forgot-password', 'forgot'], ['reset-password', 'reset']].map(([path, mode]) =>
             <Route key={path} path={path} element={<AuthForm key={mode} mode={mode} />} />)}
         </Route>
         <Route path="403" element={<AccountPage page="forbidden" />} />
