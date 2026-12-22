@@ -251,4 +251,68 @@ class DualAccountAuthTests {
   assertEquals(400,call("POST","auth/reset-password",null,Map.of("token",expiredRaw,"newPassword",UUID.randomUUID().toString())).statusCode());
  }
 
+ @Test void passwordRecoverySupportsAdminAndKeepsTokensBoundToExactRoleAccount()throws Exception {
+  String address="rupeeflow.auth.india@gmail.com",userPassword=UUID.randomUUID().toString(),adminPassword=UUID.randomUUID().toString();
+  post("auth/register",registration(address,userPassword),201);
+  User user=users.findByEmailNormalizedAndRole(address,Role.USER).orElseThrow();
+  User admin=addAdmin(address,adminPassword);
+  assertEquals(200,call("POST","auth/forgot-password",null,Map.of("email",address.toUpperCase(java.util.Locale.ROOT),"role","ADMIN")).statusCode());
+  String adminRaw=UUID.randomUUID().toString();PasswordResetToken adminToken=new PasswordResetToken();adminToken.setTokenHash(TokenHash.sha256(adminRaw));adminToken.setUser(admin);adminToken.setExpiresAt(LocalDateTime.now().plusMinutes(10));resetTokens.saveAndFlush(adminToken);
+  String replacement=UUID.randomUUID().toString();
+  assertEquals(200,call("POST","auth/reset-password",null,Map.of("token",adminRaw,"newPassword",replacement)).statusCode());
+  assertTrue(encoder.matches(replacement,users.findById(admin.getId()).orElseThrow().getPasswordHash()));
+  assertTrue(encoder.matches(userPassword,users.findById(user.getId()).orElseThrow().getPasswordHash()));
+  assertEquals(200,call("POST","auth/login",null,login(address,replacement,"ADMIN")).statusCode());
+  assertEquals(200,call("POST","auth/login",null,login(address,userPassword,"USER")).statusCode());
+  assertEquals(400,call("POST","auth/reset-password",null,Map.of("token",adminRaw,"newPassword",UUID.randomUUID().toString())).statusCode());
+ }
+
+ @Test void forgotPasswordIsGenericAndLooksUpOnlyRequestedRole()throws Exception {
+  String address=email(),up=UUID.randomUUID().toString(),ap=UUID.randomUUID().toString();
+  post("auth/register",registration(address,up),201);
+  User user=users.findByEmailNormalizedAndRole(address.toLowerCase(),Role.USER).orElseThrow();
+  User admin=addAdmin(address,ap);
+  long before=resetTokens.count();
+  var userResult=call("POST","auth/forgot-password",null,Map.of("email",address,"role","USER"));
+  assertEquals(200,userResult.statusCode());
+  assertEquals(before+1,resetTokens.count());
+  assertEquals(user.getId(),resetTokens.findAll().stream().filter(t->t.getUser().getId().equals(user.getId())).findFirst().orElseThrow().getUser().getId());
+  var adminResult=call("POST","auth/forgot-password",null,Map.of("email",address,"role","ADMIN"));
+  assertEquals(200,adminResult.statusCode());
+  assertEquals(before+2,resetTokens.count());
+  assertTrue(resetTokens.findAll().stream().anyMatch(t->t.getUser().getId().equals(admin.getId())));
+  var wrongRole=call("POST","auth/forgot-password",null,Map.of("email",email(),"role","ADMIN"));
+  var known=call("POST","auth/forgot-password",null,Map.of("email",address,"role","ADMIN"));
+  assertEquals(known.statusCode(),wrongRole.statusCode());
+  assertEquals(json.readTree(known.body()),json.readTree(wrongRole.body()));
+  long after=resetTokens.count();
+  var unknown=call("POST","auth/forgot-password",null,Map.of("email",email(),"role","USER"));
+  assertEquals(known.statusCode(),unknown.statusCode());
+  assertEquals(json.readTree(known.body()),json.readTree(unknown.body()));
+  assertEquals(after,resetTokens.count());
+  String userOnlyEmail=email();post("auth/register",registration(userOnlyEmail,UUID.randomUUID().toString()),201);
+  long roleBefore=resetTokens.count();
+  var wrongRoleKnown=call("POST","auth/forgot-password",null,Map.of("email",userOnlyEmail,"role","ADMIN"));
+  var wrongRoleUnknown=call("POST","auth/forgot-password",null,Map.of("email",email(),"role","ADMIN"));
+  assertEquals(wrongRoleKnown.statusCode(),wrongRoleUnknown.statusCode());
+  assertEquals(json.readTree(wrongRoleKnown.body()),json.readTree(wrongRoleUnknown.body()));
+  assertEquals(roleBefore,resetTokens.count());
+ }
+
+ @Test void resetRevokesSessionsAndInvalidatesEveryOutstandingTokenForOwner()throws Exception {
+  String address=email(),password=UUID.randomUUID().toString();post("auth/register",registration(address,password),201);
+  User user=users.findByEmailNormalizedAndRole(address.toLowerCase(),Role.USER).orElseThrow();
+  JsonNode session=post("auth/login",login(address,password,"USER"),200);
+  String access=requiredText(session,"accessToken","USER session");
+  String raw=UUID.randomUUID().toString(),otherRaw=UUID.randomUUID().toString();
+  PasswordResetToken token=new PasswordResetToken();token.setUser(user);token.setTokenHash(TokenHash.sha256(raw));token.setExpiresAt(LocalDateTime.now().plusMinutes(10));resetTokens.saveAndFlush(token);
+  PasswordResetToken other=new PasswordResetToken();other.setUser(user);other.setTokenHash(TokenHash.sha256(otherRaw));other.setExpiresAt(LocalDateTime.now().plusMinutes(10));resetTokens.saveAndFlush(other);
+  String replacement=UUID.randomUUID().toString();
+  assertEquals(200,call("POST","auth/reset-password",null,Map.of("token",raw,"newPassword",replacement)).statusCode());
+  assertTrue(encoder.matches(replacement,users.findById(user.getId()).orElseThrow().getPasswordHash()));
+  assertEquals(401,call("GET","users/me",access,null).statusCode());
+  assertEquals(400,call("POST","auth/reset-password",null,Map.of("token",otherRaw,"newPassword",UUID.randomUUID().toString())).statusCode());
+  assertEquals(400,call("POST","auth/reset-password",null,Map.of("token","not-a-token","newPassword",UUID.randomUUID().toString())).statusCode());
+ }
+
 }

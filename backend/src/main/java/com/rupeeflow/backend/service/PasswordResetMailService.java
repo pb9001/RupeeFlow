@@ -54,12 +54,16 @@ public class PasswordResetMailService {
     }
 
     public void send(String recipient, String rawToken, int expirationMinutes) {
+        send(recipient, rawToken, expirationMinutes, com.rupeeflow.backend.enums.Role.USER);
+    }
+
+    public void send(String recipient, String rawToken, int expirationMinutes, com.rupeeflow.backend.enums.Role role) {
         if (!enabled) return;
         if (apiKey.isBlank() || from.isBlank()) {
             log.warn("Password reset delivery failed: provider=brevo category=configuration");
             throw new PasswordResetDeliveryException();
         }
-        String link = baseUrl.replaceAll("/$", "") + "/reset-password?token=" + rawToken;
+        String link = baseUrl.replaceAll("/$", "") + "/reset-password?token=" + rawToken + "&role=" + role.name();
         String content = "RupeeFlow\n\nA password reset was requested for your account.\n\nReset your password here:\n"
                 + link + "\n\nThis link expires in " + expirationMinutes
                 + " minutes and can be used only once. If you did not request this, ignore this email.";

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { ArrowLeft, ArrowRight, ArrowUpRight, BarChart3, Check, ChevronRight, Fingerprint, LockKeyhole, ShieldCheck, Users, Activity } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
@@ -77,7 +77,7 @@ function LoginFields({ admin, onBusyChange }) {
         error={errors.email?.message} {...register('email', { required: 'Enter your email address.', validate: value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) || 'Enter a valid email address.' })} />
       <PasswordInput label={admin ? 'Administrator password' : 'Password'} autoComplete="current-password" placeholder="Enter your password" disabled={isSubmitting}
         error={errors.password?.message} {...register('password', { required: 'Enter your password.', validate: value => value.trim().length > 0 || 'Enter your password.' })} />
-      {!admin && <Link className="login-forgot" to="/forgot-password" aria-disabled={isSubmitting} onClick={event => { if (isSubmitting) event.preventDefault() }}>Forgot password?</Link>}
+      <Link className="login-forgot" to={`/forgot-password?role=${admin ? 'ADMIN' : 'USER'}`} aria-disabled={isSubmitting} onClick={event => { if (isSubmitting) event.preventDefault() }}>Forgot password?</Link>
       {admin && <p className="restricted-notice"><LockKeyhole size={16} aria-hidden="true" /><span>Restricted access. Authorized administrators only.</span></p>}
       {errors.root && <p className="login-error" role="alert">{errors.root.message}</p>}
       {connectionError && <div className="login-error" role="alert"><strong>Connection interrupted</strong><p>{connectionError}</p><p>Sign-in wasn’t confirmed. You can submit again when you’re ready; we won’t retry automatically.</p></div>}
@@ -89,12 +89,13 @@ function LoginFields({ admin, onBusyChange }) {
 }
 
 export function LoginPage() {
-  const [admin, setAdmin] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const admin = searchParams.get('role') === 'ADMIN'
   const [busy, setBusy] = useState(false)
   const title = useRef(null)
   function switchWorkspace() {
     if (busy) return
-    setAdmin(current => !current)
+    setSearchParams(admin ? {} : { role: 'ADMIN' }, { replace: true })
     // Keep keyboard focus on a stable semantic heading after the transformation.
     title.current?.focus({ preventScroll: true })
   }

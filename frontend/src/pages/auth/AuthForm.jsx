@@ -31,6 +31,7 @@ export function AuthForm({ mode }) {
   const auth = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const recoveryRole = searchParams.get('role') === 'ADMIN' ? 'ADMIN' : 'USER'
   const pending = useRef(null)
   useEffect(() => () => pending.current?.abort(), [])
   const [recoveryRequested, setRecoveryRequested] = useState(false)
@@ -53,9 +54,9 @@ export function AuthForm({ mode }) {
       else if (resetting) {
         await resetPassword(fields, request.signal)
         toast.success('Password updated. Sign in with your new password.')
-        navigate('/login', { replace: true })
+        navigate(`/login?role=${recoveryRole}`, { replace: true })
       } else {
-        await requestReset(fields, request.signal)
+        await requestReset({ ...fields, role: recoveryRole }, request.signal)
         setRecoveryRequested(true)
       }
     } catch (error) {
@@ -102,7 +103,7 @@ export function AuthForm({ mode }) {
       </form>}
     <div className="auth-links">
       {signingIn ? <>New to RupeeFlow? <Link to="/register">Create an account</Link></> :
-        <Link to="/login">{creating ? 'Already registered? Sign in' : 'Back to sign in'}</Link>}
+        <Link to={mode === 'forgot' ? `/login?role=${recoveryRole}` : '/login'}>{creating ? 'Already registered? Sign in' : 'Back to sign in'}</Link>}
       {mode === 'forgot' && <Link to="/reset-password">I have a reset token</Link>}
     </div>
   </>

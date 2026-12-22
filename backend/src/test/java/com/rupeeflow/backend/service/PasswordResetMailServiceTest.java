@@ -3,6 +3,7 @@ package com.rupeeflow.backend.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
+import com.rupeeflow.backend.enums.Role;
 import org.junit.jupiter.api.Test;
 
 import java.net.InetSocketAddress;
@@ -41,6 +42,20 @@ class PasswordResetMailServiceTest {
             String content = payload.path("textContent").asText();
             assertTrue(content.contains("https://rupeeflow.example/reset-password?token=" + TOKEN));
             assertEquals(1, content.split(TOKEN, -1).length - 1);
+        } finally { server.stop(0); }
+    }
+
+    @Test void adminResetLinkRetainsAdminWorkspaceRole() throws Exception {
+        AtomicReference<String> body = new AtomicReference<>();
+        HttpServer server = server(200, "{}", exchange -> {
+            try { body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)); }
+            catch (java.io.IOException ex) { throw new RuntimeException(ex); }
+        });
+        try {
+            server.start();
+            service(server, KEY, Duration.ofSeconds(1)).send(RECIPIENT, TOKEN, 30, Role.ADMIN);
+            String content = JSON.readTree(body.get()).path("textContent").asText();
+            assertTrue(content.contains("/reset-password?token=" + TOKEN + "&role=ADMIN"));
         } finally { server.stop(0); }
     }
 
