@@ -9,16 +9,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Locale;
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Component;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /** One-shot CLI provisioner enabled only by explicitly activating the provision-admin profile. */
-@Component
-@Profile("provision-admin")
 public class AdminProvisioner implements CommandLineRunner {
     private static final String ADMIN_EMAIL = "rupeeflow.auth.india@gmail.com";
     private final UserRepository users;
@@ -27,7 +22,7 @@ public class AdminProvisioner implements CommandLineRunner {
     private final String expectedDatabase;
 
     public AdminProvisioner(UserRepository users, PasswordEncoder encoder, JdbcTemplate jdbc,
-                            @Value("${DB_NAME:main}") String expectedDatabase) {
+                            String expectedDatabase) {
         this.users = users;
         this.encoder = encoder;
         this.jdbc = jdbc;

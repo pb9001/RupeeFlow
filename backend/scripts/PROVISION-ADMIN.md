@@ -2,12 +2,12 @@
 
 This command is intended for a future owner-approved production operation after the backend build containing `AdminProvisioner` has been deployed or its exact production artifact has been obtained. It has **not** been run against production.
 
-The runner is disabled during normal startup. It is registered only with Spring profile `provision-admin`, and `application-prod.properties` supplies the existing production datasource settings from `DB_HOST`, `DB_PORT` (optional), `DB_NAME` (defaults to `main`), `DB_USERNAME`, and `DB_PASSWORD`. Production config also requires `JWT_SECRET` and `TRUSTED_FRONTEND_ORIGIN` for application startup. Scheduler is disabled in the production profile by default. No SQL is sent from the shell; the provisioner uses JPA and the configured `PasswordEncoder`.
+The runner is disabled during normal startup. The normal `BackendApplication` dispatches to a separate minimal non-web provisioning context only when `SPRING_PROFILES_ACTIVE` explicitly contains `provision-admin`. That context loads JPA, the repositories/entities, a BCrypt `PasswordEncoder`, and the provisioner; it does not component-scan controllers, services, or `SecurityConfig`. `application-prod.properties` supplies the production datasource from `DB_HOST`, `DB_PORT` (optional), `DB_NAME` (defaults to `main`), `DB_USERNAME`, and `DB_PASSWORD`. The minimal context does not need `JWT_SECRET` or `TRUSTED_FRONTEND_ORIGIN`, because it does not load JWT or web security components. No SQL is sent from the shell; the provisioner uses JPA and the `PasswordEncoder` bean.
 
 ## Owner procedure (PowerShell)
 
-1. Obtain the exact deployed backend JAR and the current production DB host, username, and password from the private production credential store. Do not use local DB values. Confirm the JAR contains this provisioner version.
-2. Open a new interactive PowerShell terminal on the trusted operator machine. Set only process-scoped production variables. The example prompts keep database password and JWT signing key out of command arguments and do not persist them:
+1. Check out the intended backend commit and build its JAR locally, or obtain the exact JAR for that commit. Confirm the JAR contains `AdminProvisioningApplication`, `AdminProvisioner`, and `BackendApplication` with the explicit profile dispatch. Obtain production DB host, username, and password privately. Do not use local DB values.
+2. Open a new interactive PowerShell terminal in the JAR directory (for this checkout, `E:\RupeeFlow\backend\target`). Set only process-scoped production datasource variables. `DB_USERNAME` must exactly match the Render `DB_USERNAME` setting; do not guess its format. This prompt does not echo the DB password:
 
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = 'prod,provision-admin'
@@ -16,20 +16,30 @@ $env:DB_PORT = Read-Host 'Production DB port (usually 3306)'
 $env:DB_NAME = Read-Host 'Production DB name (confirm with owner; expected main)'
 $env:DB_USERNAME = Read-Host 'Production DB username'
 $dbSecret = Read-Host 'Production DB password (hidden)' -AsSecureString
-$jwtSecret = Read-Host 'Production JWT_SECRET (hidden)' -AsSecureString
-$origin = Read-Host 'Exact trusted production frontend HTTPS origin'
-$toPlain = { param($s) $p=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($p) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($p) } }
+$toPlain = {
+  param($s)
+  $p = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
+  try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($p) }
+  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($p) }
+}
 $env:DB_PASSWORD = & $toPlain $dbSecret
-$env:JWT_SECRET = & $toPlain $jwtSecret
-$env:TRUSTED_FRONTEND_ORIGIN = $origin
 try {
-  java -Dspring.main.web-application-type=none -Dspring.main.banner-mode=off -jar .\backend-0.0.1-SNAPSHOT.jar --create-official-admin
+  $javaArgs = @(
+    '-Dspring.main.web-application-type=none'
+    '-Dspring.main.banner-mode=off'
+    '-jar'
+    '.\backend-0.0.1-SNAPSHOT.jar'
+    '--create-official-admin'
+  )
+  & java @javaArgs
   if ($LASTEXITCODE -ne 0) { throw 'Provisioning failed; inspect sanitized application output before retrying.' }
 } finally {
-  Remove-Item Env:DB_PASSWORD,Env:JWT_SECRET,Env:DB_HOST,Env:DB_PORT,Env:DB_NAME,Env:DB_USERNAME,Env:TRUSTED_FRONTEND_ORIGIN,Env:SPRING_PROFILES_ACTIVE -ErrorAction SilentlyContinue
-  $dbSecret = $null; $jwtSecret = $null
+  Remove-Item Env:DB_PASSWORD,Env:DB_HOST,Env:DB_PORT,Env:DB_NAME,Env:DB_USERNAME,Env:SPRING_PROFILES_ACTIVE -ErrorAction SilentlyContinue
+  $dbSecret = $null
 }
 ```
+
+`BackendApplication` routes this invocation to `AdminProvisioningApplication` based on the explicit `provision-admin` profile. The JVM arguments are passed as a PowerShell array so each `-D` option reaches Java intact. The provisioning context is non-web and does not load `SecurityConfig`; normal starts without the explicit profile continue through the unchanged web application path.
 
 Use an interactive terminal so Java `System.console()` can prompt twice for the new ADMIN password without echoing it. Never pipe or redirect those prompts. The process clears the entered character arrays after use; as with Java `String` and BCrypt APIs, an immutable in-memory password copy exists briefly until garbage collection.
 
