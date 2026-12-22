@@ -24,19 +24,25 @@ public class PasswordResetMailService {
     private final String baseUrl;
     private final String apiKey;
     private final URI apiUri;
+    private final Duration requestTimeout;
 
     @Autowired
     public PasswordResetMailService(@Value("${rupeeflow.mail.enabled:false}") boolean enabled,
                                     @Value("${rupeeflow.mail.from:}") String from,
                                     @Value("${rupeeflow.mail.frontend-base-url:http://localhost:5173}") String baseUrl,
-                                    @Value("${rupeeflow.mail.resend-api-key:}") String apiKey,
-                                    @Value("${rupeeflow.mail.resend-api-url:https://api.resend.com/emails}") String apiUrl) {
+                                    @Value("${rupeeflow.mail.brevo-api-key:}") String apiKey,
+                                    @Value("${rupeeflow.mail.brevo-api-url:https://api.brevo.com/v3/smtp/email}") String apiUrl) {
         this(enabled, from, baseUrl, apiKey, apiUrl, new ObjectMapper(),
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build());
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build(), Duration.ofSeconds(8));
     }
 
     PasswordResetMailService(boolean enabled, String from, String baseUrl, String apiKey, String apiUrl,
                              ObjectMapper json, HttpClient client) {
+        this(enabled, from, baseUrl, apiKey, apiUrl, json, client, Duration.ofSeconds(8));
+    }
+
+    PasswordResetMailService(boolean enabled, String from, String baseUrl, String apiKey, String apiUrl,
+                             ObjectMapper json, HttpClient client, Duration requestTimeout) {
         this.enabled = enabled;
         this.from = from;
         this.baseUrl = baseUrl;
@@ -44,12 +50,13 @@ public class PasswordResetMailService {
         this.apiUri = URI.create(apiUrl);
         this.json = json;
         this.client = client;
+        this.requestTimeout = requestTimeout;
     }
 
     public void send(String recipient, String rawToken, int expirationMinutes) {
         if (!enabled) return;
         if (apiKey.isBlank() || from.isBlank()) {
-            log.warn("Password reset delivery failed: provider=resend category=configuration");
+            log.warn("Password reset delivery failed: provider=brevo category=configuration");
             throw new PasswordResetDeliveryException();
         }
         String link = baseUrl.replaceAll("/$", "") + "/reset-password?token=" + rawToken;
@@ -57,26 +64,28 @@ public class PasswordResetMailService {
                 + link + "\n\nThis link expires in " + expirationMinutes
                 + " minutes and can be used only once. If you did not request this, ignore this email.";
         try {
-            byte[] body = json.writeValueAsBytes(Map.of("from", from, "to", recipient,
-                    "subject", "RupeeFlow password reset", "text", content));
+            byte[] body = json.writeValueAsBytes(Map.of(
+                    "sender", Map.of("name", "RupeeFlow", "email", from),
+                    "to", new Object[]{Map.of("email", recipient)},
+                    "subject", "RupeeFlow password reset", "textContent", content));
             HttpRequest request = HttpRequest.newBuilder(apiUri)
-                    .timeout(Duration.ofSeconds(8))
-                    .header("Authorization", "Bearer " + apiKey)
+                    .timeout(requestTimeout)
+                    .header("api-key", apiKey)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
             HttpResponse<Void> response = client.send(request, HttpResponse.BodyHandlers.discarding());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                log.warn("Password reset delivery failed: provider=resend status={}", response.statusCode());
+                log.warn("Password reset delivery failed: provider=brevo status={}", response.statusCode());
                 throw new PasswordResetDeliveryException();
             }
         } catch (PasswordResetDeliveryException ex) {
             throw ex;
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            log.warn("Password reset delivery failed: provider=resend category=interrupted");
+            log.warn("Password reset delivery failed: provider=brevo category=interrupted");
             throw new PasswordResetDeliveryException();
         } catch (Exception ex) {
-            log.warn("Password reset delivery failed: provider=resend category=transport");
+            log.warn("Password reset delivery failed: provider=brevo category=transport");
             throw new PasswordResetDeliveryException();
         }
     }
