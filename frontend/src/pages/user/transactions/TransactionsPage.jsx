@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useOutletContext } from 'react-router-dom'
 import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -173,8 +174,9 @@ export default function TransactionsPage() {
 
   return <div className="transactions-page">
     <div className="transactions-header">
-      <div><h1>Transactions</h1><p>Manage your income and expenses.</p></div>
-      <Button onClick={() => openTransaction('EXPENSE')}><Plus size={16} />Add Transaction</Button>
+      <div><h1>Transactions</h1><p>Manage your income and expenses. Borrowed and lent money is tracked separately.</p></div>
+      <div className="actions"><Link className="button button--secondary" to="/money?kind=BORROWED">Borrowed money</Link><Link className="button button--secondary" to="/money?kind=LENT">Lent money</Link>
+        <Button onClick={() => openTransaction('EXPENSE')}><Plus size={16} />Add transaction</Button></div>
     </div>
 
     {summaryError ? <ErrorState title="Could not calculate transaction totals" onRetry={refresh}>{summaryError}</ErrorState> :

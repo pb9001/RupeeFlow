@@ -53,15 +53,17 @@ public class AnalyticsAndReportService {
     private final SavingsContributionRepository contributions;
     private final IncomeSourceRepository incomeSources;
     private final BudgetRepository budgets;
+    private final OutstandingCashService outstandingCash;
 
     public AnalyticsAndReportService(AuthService auth, TransactionRepository transactions,
                                      SavingsContributionRepository contributions,
-                                     IncomeSourceRepository incomeSources, BudgetRepository budgets) {
+                                     IncomeSourceRepository incomeSources, BudgetRepository budgets, OutstandingCashService outstandingCash) {
         this.auth = auth;
         this.transactions = transactions;
         this.contributions = contributions;
         this.incomeSources = incomeSources;
         this.budgets = budgets;
+        this.outstandingCash = outstandingCash;
     }
 
     public Map<String, Object> overview(Authentication authentication, LocalDate requestedFrom, LocalDate requestedTo) {
@@ -73,7 +75,7 @@ public class AnalyticsAndReportService {
         BigDecimal periodExpenses = money(transactions.sumByType(userId, TransactionType.EXPENSE, range.from(), range.to()));
         BigDecimal periodSavings = money(contributions.sumByUserBetweenDates(userId, range.from(), range.to()));
         BigDecimal currentCash = money(transactions.sumByTypeThroughDate(userId, TransactionType.INCOME, today)
-                .subtract(transactions.sumByTypeThroughDate(userId, TransactionType.EXPENSE, today)));
+                .subtract(transactions.sumByTypeThroughDate(userId, TransactionType.EXPENSE, today)).add(outstandingCash.adjustment(userId)));
         BigDecimal currentAllocated = money(contributions.sumByUserThroughDate(userId, today));
 
         Map<String, Object> result = new LinkedHashMap<>();

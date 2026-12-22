@@ -5,6 +5,9 @@ import { useNotifications } from '../../hooks/useNotifications'
 import { markAllRead, markRead } from '../../services/notificationApi'
 import { ResourceView } from '../common/ResourceView'
 import { Button } from '../common/Button'
+import { useResource } from '../../hooks/useResource'
+import { getMoneyReminders } from '../../services/moneyObligationApi'
+import { formatCurrency, formatDate } from '../../utils/format'
 
 export function NotificationBell() {
   const id = useId()
@@ -13,7 +16,9 @@ export function NotificationBell() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const notifications = useNotifications()
-  const unread = notifications.data?.filter(note => !note.read).length
+  const reminders = useResource(getMoneyReminders)
+  const openReminders = reminders.data || []
+  const unread = notifications.data ? notifications.data.filter(note => !note.read).length + openReminders.length : undefined
 
   async function update(id) {
     if (lock.current) return
@@ -40,6 +45,10 @@ export function NotificationBell() {
           <strong><Link to={note.link || '/notifications'}>{note.title}</Link></strong><p>{note.message}</p>
           {note.read ? <small>Read</small> : <Button variant="quiet" disabled={busy} onClick={() => update(note.id)}><Check size={14} />Mark as read</Button>}
         </li>)}</ul> : <p>No notifications yet.</p>}</ResourceView>
+      {openReminders.length > 0 && <section className="obligation-notices" aria-label="Borrowed and lent reminders"><h3>Borrowed & lent</h3><ul>{openReminders.map(row=><li key={`${row.kind}-${row.id}`}>
+        <strong><Link to="/money">{row.kind==='BORROWED'?'Repayment due':'Return expected'}: {row.personName}</Link></strong>
+        <p>{formatCurrency(row.amount)} · {row.overdue?`Overdue since ${formatDate(row.dueDate)}`:`Due ${formatDate(row.dueDate)}`}</p>
+      </li>)}</ul></section>}
       {message && <p className="form-alert" role="alert">{message}</p>}
       <Link to="/notifications" onClick={() => popup.current.hidePopover()}>View all notifications</Link>
     </section></>

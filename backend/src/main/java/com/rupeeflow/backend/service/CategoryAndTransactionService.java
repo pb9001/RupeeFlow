@@ -5,7 +5,8 @@ import java.math.*; import java.time.*; import java.util.*;
 @Service
 public class CategoryAndTransactionService {
  private final AuthService auth;private final CategoryRepository categories;private final IncomeSourceRepository incomeSources;private final TransactionRepository transactions;private final BillPaymentRepository billPayments;private final SplitExpenseRepository splits;private final SavingsContributionRepository contributions;
- public CategoryAndTransactionService(AuthService auth,CategoryRepository categories,IncomeSourceRepository incomeSources,TransactionRepository transactions,BillPaymentRepository billPayments,SplitExpenseRepository splits,SavingsContributionRepository contributions){this.auth=auth;this.categories=categories;this.incomeSources=incomeSources;this.transactions=transactions;this.billPayments=billPayments;this.splits=splits;this.contributions=contributions;}
+ private final OutstandingCashService outstandingCash;
+ public CategoryAndTransactionService(AuthService auth,CategoryRepository categories,IncomeSourceRepository incomeSources,TransactionRepository transactions,BillPaymentRepository billPayments,SplitExpenseRepository splits,SavingsContributionRepository contributions,OutstandingCashService outstandingCash){this.auth=auth;this.categories=categories;this.incomeSources=incomeSources;this.transactions=transactions;this.billPayments=billPayments;this.splits=splits;this.contributions=contributions;this.outstandingCash=outstandingCash;}
  public List<CategoryResponse> categories(Authentication a){Long uid=auth.currentUser(a.getName()).getId();List<CategoryResponse> result=new ArrayList<>();for(Category c:categories.findByActiveTrueAndUserIdIsNull())result.add(new CategoryResponse(c.getId(),c.getName(),c.getType(),c.getIcon(),c.getColor(),c.isActive(),true));for(Category c:categories.findByActiveTrueAndUserId(uid))result.add(new CategoryResponse(c.getId(),c.getName(),c.getType(),c.getIcon(),c.getColor(),c.isActive(),false));return result;}
  @Transactional
  public CategoryResponse createCategory(Authentication a, CategoryRequest r) {
@@ -56,7 +57,7 @@ public class CategoryAndTransactionService {
   BigDecimal periodExpenses=money(transactions.sumByType(uid,TransactionType.EXPENSE,from,to));
   BigDecimal periodSavings=money(contributions.sumByUserBetweenDates(uid,from,to));
   BigDecimal currentCash=money(transactions.sumByTypeThroughDate(uid,TransactionType.INCOME,today)
-    .subtract(transactions.sumByTypeThroughDate(uid,TransactionType.EXPENSE,today)));
+    .subtract(transactions.sumByTypeThroughDate(uid,TransactionType.EXPENSE,today)).add(outstandingCash.adjustment(uid)));
   BigDecimal currentAllocated=money(contributions.sumByUserThroughDate(uid,today));
   return new DashboardSummary(periodIncome,periodExpenses,money(periodIncome.subtract(periodExpenses)),
     periodSavings,currentCash,currentAllocated,money(currentCash.subtract(currentAllocated)));

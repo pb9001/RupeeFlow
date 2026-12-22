@@ -25,7 +25,7 @@ const metrics = [
   ['Period net cash flow', 'periodNetCashFlow', Wallet, 'Period income less expenses · month to date'],
   ['Period income', 'periodIncome', ArrowDownLeft, 'Actual income · month to date'],
   ['Period expenses', 'periodExpenses', ArrowUpRight, 'Actual expenses · month to date'],
-  ['Current cash balance', 'currentCashBalance', Wallet, 'Cumulative actual income less expenses through today'],
+  ['Current cash balance', 'currentCashBalance', Wallet, 'Income less expenses, adjusted for outstanding borrowed and lent amounts'],
   ['Current allocated savings', 'currentAllocatedSavings', PiggyBank, 'Goal contributions through today'],
   ['Current available cash', 'currentAvailableCash', Wallet, 'Current cash balance less allocated savings'],
 ]

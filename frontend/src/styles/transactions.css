@@ -2,6 +2,7 @@
 .transactions-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .transactions-header h1 { font-size: clamp(1.65rem, 2.7vw, 2.65rem); margin-bottom: .35rem; }
 .transactions-header p { color: var(--secondary); }
+.transactions-header>.actions { justify-content: flex-end; }
 .transaction-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
 .transaction-summary .card { padding: 1rem 1.2rem; }
 .transaction-summary .card span { color: var(--secondary); font-size: .78rem; }

@@ -26,6 +26,7 @@ const SplitsPage = lazy(() => import('../pages/user/splits/SplitsPage'))
 const AnalyticsPage = lazy(() => import('../pages/user/analytics/AnalyticsPage'))
 const ReportsPage = lazy(() => import('../pages/user/reports/ReportsPage'))
 const NotificationsPage = lazy(() => import('../pages/user/notifications/NotificationsPage'))
+const MoneyObligationsPage = lazy(() => import('../pages/user/money/MoneyObligationsPage'))
 const ProfilePage = lazy(() => import('../pages/user/profile/ProfilePage'))
 const SettingsPage = lazy(() => import('../pages/user/settings/SettingsPage'))
 const AdminLayout = lazy(() => import('../layouts/AdminLayout').then(module => ({default: module.AdminLayout})))
@@ -60,6 +61,7 @@ function DocumentTitle() {
       '/analytics': 'Analytics · RupeeFlow',
       '/reports': 'Reports · RupeeFlow',
       '/notifications': 'Notifications · RupeeFlow',
+      '/money': 'Borrowed & lent · RupeeFlow',
       '/profile': 'Profile · RupeeFlow',
       '/settings': 'Settings · RupeeFlow',
       '/admin/dashboard': 'Admin dashboard · RupeeFlow',
@@ -97,6 +99,7 @@ export function AppRoutes() {
           <Route path="analytics" element={<Suspense fallback={<Loader />}><AnalyticsPage /></Suspense>} />
           <Route path="reports" element={<Suspense fallback={<Loader />}><ReportsPage /></Suspense>} />
           <Route path="notifications" element={<Suspense fallback={<Loader />}><NotificationsPage /></Suspense>} />
+          <Route path="money" element={<Suspense fallback={<Loader />}><MoneyObligationsPage /></Suspense>} />
           <Route path="profile" element={<Suspense fallback={<Loader />}><ProfilePage /></Suspense>} />
           <Route path="settings" element={<Suspense fallback={<Loader />}><SettingsPage /></Suspense>} />
         </Route>

@@ -74,7 +74,7 @@ export function AuthForm({ mode }) {
     }
   }
 
-  return <><h1 id="auth-title">{title}</h1><p>{detail}</p>
+  return <section className={`auth-content${resetting ? ` password-reset password-reset-${recoveryRole.toLowerCase()}` : ''}`} data-recovery-role={resetting ? recoveryRole : undefined}><h1 id="auth-title">{resetting ? 'Create a new password' : title}</h1><p>{resetting ? 'Choose a strong password to secure your RupeeFlow account.' : detail}</p>
     {signingIn && auth.notice && <p className="auth-status" role="status">{auth.notice}</p>}
     {recoveryRequested ? <p className="auth-status" role="status">If the account exists, a password reset has been requested.</p> :
       <form className="auth-form" noValidate onSubmit={event => handleSubmit(submit)(event)}>
@@ -98,6 +98,7 @@ export function AuthForm({ mode }) {
         {(creating || resetting) && <PasswordInput label="Confirm password" autoComplete="new-password" error={errors.confirmPassword?.message}
           {...register('confirmPassword', { required: 'Confirm your password.', validate: value => value === getValues(passwordName) || 'Passwords must match.' })} />}
         {signingIn && <Link className="forgot-link" to="/forgot-password">Forgot password?</Link>}
+        {resetting && <div className="password-guidance"><strong>Password checklist</strong><span>8–72 characters</span><span>Enter the same password in both fields</span></div>}
         {errors.root && <p className="form-alert" role="alert">{errors.root.message}</p>}
         <Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader label="Please wait…" /> : <>{submitLabel}<ArrowRight size={16} /></>}</Button>
       </form>}
@@ -106,5 +107,5 @@ export function AuthForm({ mode }) {
         <Link to={mode === 'forgot' ? `/login?role=${recoveryRole}` : '/login'}>{creating ? 'Already registered? Sign in' : 'Back to sign in'}</Link>}
       {mode === 'forgot' && <Link to="/reset-password">I have a reset token</Link>}
     </div>
-  </>
+  </section>
 }

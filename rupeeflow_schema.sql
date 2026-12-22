@@ -27,6 +27,17 @@ CREATE TABLE transactions (
  id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT NOT NULL, category_id BIGINT NOT NULL, income_source_id BIGINT, type VARCHAR(10) NOT NULL CHECK(type IN ('INCOME','EXPENSE')), amount DECIMAL(15,2) NOT NULL CHECK(amount>0), description VARCHAR(255), transaction_date DATE NOT NULL,
  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6), FOREIGN KEY(user_id) REFERENCES users(id), FOREIGN KEY(category_id) REFERENCES categories(id), FOREIGN KEY(income_source_id) REFERENCES income_sources(id) ON DELETE SET NULL, INDEX idx_tx_user_date(user_id,transaction_date), INDEX idx_tx_user_category_date(user_id,category_id,transaction_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE money_obligations (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT NOT NULL,
+ kind VARCHAR(10) NOT NULL CHECK(kind IN ('BORROWED','LENT')),
+ person_name VARCHAR(100) NOT NULL, amount DECIMAL(15,2) NOT NULL CHECK(amount>0),
+ event_date DATE NOT NULL, due_date DATE NOT NULL, note VARCHAR(500),
+ status VARCHAR(10) NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING','SETTLED')),
+ settled_at DATETIME(6), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+ CHECK(due_date>=event_date), FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+ INDEX idx_obligation_user_status_due(user_id,status,due_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE refresh_tokens (
  id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT NOT NULL, token_hash VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE, expires_at DATETIME(6) NOT NULL, revoked_at DATETIME(6), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
