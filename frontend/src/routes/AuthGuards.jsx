@@ -1,13 +1,11 @@
-import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import { ConnectionState } from '../components/common/ConnectionState'
 
 export function SessionBoundary() {
   const auth = useAuth()
-  const navigate = useNavigate()
-  if (auth.status === 'restoring') return <ConnectionState key="restoring" />
-  if (auth.status === 'unavailable') return <ConnectionState key="unavailable" message={auth.message} onRetry={auth.restore}
-    onLogout={async () => { await auth.logout(); navigate('/login', { replace: true }) }} />
+  const { pathname } = useLocation()
+  const publicPath = pathname === '/' || pathname.startsWith('/features') || pathname.startsWith('/about') || pathname.startsWith('/privacy') || pathname.startsWith('/login') || pathname.startsWith('/register') || pathname.startsWith('/forgot-password') || pathname.startsWith('/reset-password') || pathname.startsWith('/403')
+  if ((auth.status === 'restoring' || auth.status === 'unavailable') && !publicPath) return <main className="route-status" role="status"><span className="inline-loading" />{auth.status === 'unavailable' ? <><span>{auth.message || 'Could not connect.'}</span><button className="button button-secondary" onClick={auth.restore}>Retry</button></> : <span>Loading your workspace…</span>}</main>
   return <Outlet />
 }
 

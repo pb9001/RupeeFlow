@@ -9,7 +9,7 @@ import { ResourceView } from '../../../components/common/ResourceView'
 import { getSummary, getRecentTransactions, getSpending } from '../../../services/dashboardApi'
 import { getMonthly } from '../../../services/analyticsApi'
 import { DashboardPanel } from './DashboardPanel'
-import { CashflowChart, SpendingChart } from './DashboardCharts'
+import { useEffect, useState } from 'react'
 import { FinancialWidgets } from './FinancialWidgets'
 import { formatDate, formatCurrency } from '../../../utils/format'
 import { todayInIndia } from '../../../utils/indiaDate'
@@ -22,12 +22,10 @@ const greetings = {
   OTHER: 'Review your spending and progress towards your goals.',
 }
 const metrics = [
-  ['Period net cash flow', 'periodNetCashFlow', Wallet, 'Period income less expenses · month to date'],
-  ['Period income', 'periodIncome', ArrowDownLeft, 'Actual income · month to date'],
-  ['Period expenses', 'periodExpenses', ArrowUpRight, 'Actual expenses · month to date'],
-  ['Current cash balance', 'currentCashBalance', Wallet, 'Income less expenses, adjusted for outstanding borrowed and lent amounts'],
-  ['Current allocated savings', 'currentAllocatedSavings', PiggyBank, 'Goal contributions through today'],
-  ['Current available cash', 'currentAvailableCash', Wallet, 'Current cash balance less allocated savings'],
+  ['Available Balance', 'currentAvailableCash', Wallet],
+  ['Income', 'periodIncome', ArrowDownLeft],
+  ['Expenses', 'periodExpenses', ArrowUpRight],
+  ['Savings', 'currentAllocatedSavings', PiggyBank],
 ]
 
 function RecentTransactions({ rows }) {
@@ -45,20 +43,42 @@ export default function DashboardPage() {
   const { revision, openTransaction } = useOutletContext()
   const { user, profile } = useAuth()
   const summary = useResource(getSummary, revision)
+  const [secondaryReady, setSecondaryReady] = useState(false)
+  useEffect(() => {
+    if (!summary.data) return
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(() => setSecondaryReady(true), { timeout: 2500 })
+      return () => window.cancelIdleCallback(id)
+    }
+    const id = window.setTimeout(() => setSecondaryReady(true), 1200)
+    return () => window.clearTimeout(id)
+  }, [summary.data])
   return <div className="financial-dashboard">
     <div className="dashboard-welcome"><div><small><CalendarDays size={15} />{formatDate(todayInIndia())}</small>
       <h1>Welcome back, {user.fullName}.</h1><p>{greetings[profile.occupation]}</p></div>
       <div className="actions"><Button onClick={() => openTransaction('INCOME')}><Plus size={16} />Add income</Button>
         <Button variant="secondary" onClick={() => openTransaction('EXPENSE')}><Minus size={16} />Add expense</Button></div></div>
     <section aria-label="Financial summary"><ResourceView resource={summary} label="financial summary">{data =>
-      <div className="summary-grid">{metrics.map(([label, key, Icon, caption]) => <Card key={key} className={`metric metric-${key}`}>
-        <div><span>{label}</span><Icon size={17} /></div><strong>{formatCurrency(data[key])}</strong><small>{caption}</small>
+      <div className="summary-grid">{metrics.map(([label, key, Icon], index) => <Card key={key} className={`metric${index === 0 ? ' metric-primary' : ''}`}>
+        <div><span>{label}</span><Icon size={17} /></div><strong>{formatCurrency(data[key])}</strong><small>{index === 1 || index === 2 ? <>{new Date().toLocaleString('en-IN', { month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })} to date</> : 'Current'}</small>
       </Card>)}</div>}</ResourceView></section>
+    {secondaryReady && <SecondaryDashboard revision={revision} />}
+  </div>
+}
+
+function SecondaryDashboard({ revision }) {
+  const [charts, setCharts] = useState(null)
+  useEffect(() => {
+    let active = true
+    import('./DashboardCharts').then(module => { if (active) setCharts(module) })
+    return () => { active = false }
+  }, [])
+  return <>
     <div className="dashboard-charts">
-      <DashboardPanel title="Income vs expenses" detail="Monthly totals · last 12 months" read={getMonthly} revision={revision}>{rows => <CashflowChart rows={rows} />}</DashboardPanel>
-      <DashboardPanel title="Spending by category" detail="Month to date" read={getSpending} revision={revision}>{rows => <SpendingChart rows={rows} />}</DashboardPanel>
+      <DashboardPanel title="Income vs expenses" detail="Monthly totals · last 12 months" read={getMonthly} revision={revision}>{rows => charts ? <charts.CashflowChart rows={rows} /> : <span className="inline-loading" aria-label="Loading chart" />}</DashboardPanel>
+      <DashboardPanel title="Spending by category" detail="Month to date" read={getSpending} revision={revision}>{rows => charts ? <charts.SpendingChart rows={rows} /> : <span className="inline-loading" aria-label="Loading chart" />}</DashboardPanel>
     </div>
     <DashboardPanel title="Recent transactions" link="/transactions" read={getRecentTransactions} revision={revision}>{rows => <RecentTransactions rows={rows} />}</DashboardPanel>
     <FinancialWidgets revision={revision} />
-  </div>
+  </>
 }

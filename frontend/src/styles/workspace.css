@@ -50,7 +50,12 @@
 .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .85rem; }
 .metric { padding: clamp(.95rem, 1.4vw, 1.5rem); } .metric > div { display: flex; align-items: center; justify-content: space-between; gap: .3rem; font-size: .83rem; }
 .metric strong, .allowance-amount { display: block; font: 700 clamp(1.4rem, 2.2vw, 2.1rem)/1.3 var(--heading); letter-spacing: -.05em; margin-block: .8rem .35rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.metric small { font-size: .72rem; } .metric-cashBalance { background: var(--tinted); border-color: color-mix(in srgb, var(--primary) 38%, var(--border)); }
+.metric small { font-size: .72rem; } .metric-primary { background: var(--tinted); border-color: color-mix(in srgb, var(--positive) 42%, var(--border)); }
+.route-status { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; padding: 1rem; color: var(--secondary); }
+.inline-loading { display: inline-block; width: .8rem; height: .8rem; border: 2px solid var(--border); border-top-color: var(--positive); border-radius: 50%; animation: route-spin .8s linear infinite; }
+.resource-refreshing, .resource-refresh-error { display: block; color: var(--secondary); font-size: .74rem; margin-bottom: .45rem; }
+.resource-refresh-error button { border: 0; padding: 0 .25rem; background: none; color: var(--positive); font-weight: 650; }
+@keyframes route-spin { to { transform: rotate(360deg); } }
 .metric-totalIncome :is(svg,strong), .positive { color: var(--positive); } .metric-totalExpenses :is(svg,strong), .negative { color: var(--expense); }
 .dashboard-charts, .widgets-grid { display: grid; gap: 1rem; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); }
 .widgets-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .widgets-grid > :last-child { grid-column: 1/-1; }

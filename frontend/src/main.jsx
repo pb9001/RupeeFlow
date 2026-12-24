@@ -8,7 +8,6 @@ import './index.css'
 import './styles/components.css'
 import { BrowserRouter } from 'react-router-dom'
 import { AppRoutes } from './routes/AppRoutes'
-import { BackendStartupGate } from './components/BackendStartupGate'
 
 const toastOptions = {
   style: { background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)' },
@@ -19,7 +18,7 @@ const toastOptions = {
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ThemeProvider>
-      <BackendStartupGate><BrowserRouter><AuthProvider><AppRoutes /></AuthProvider></BrowserRouter></BackendStartupGate>
+      <BrowserRouter><AuthProvider><AppRoutes /></AuthProvider></BrowserRouter>
       <Toaster position="bottom-center" toastOptions={toastOptions} />
     </ThemeProvider>
   </StrictMode>,

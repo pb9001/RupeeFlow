@@ -9,6 +9,10 @@ public interface TransactionRepository extends JpaRepository<Transaction,Long>{
  Page<Transaction> search(@Param("uid")Long uid,@Param("type")TransactionType type,@Param("categoryId")Long categoryId,@Param("from")LocalDate from,@Param("to")LocalDate to,@Param("search")String search,Pageable pageable);
  @Query("select coalesce(sum(t.amount),0) from Transaction t where t.user.id=:uid and t.type=:type and t.transactionDate between :from and :to")
  java.math.BigDecimal sumByType(@Param("uid")Long uid,@Param("type")TransactionType type,@Param("from")LocalDate from,@Param("to")LocalDate to);
+ @Query("select t.type,coalesce(sum(t.amount),0) from Transaction t where t.user.id=:uid and t.transactionDate between :from and :to group by t.type")
+ List<Object[]> sumByTypeBetweenDates(@Param("uid")Long uid,@Param("from")LocalDate from,@Param("to")LocalDate to);
+ @Query("select t.type,coalesce(sum(t.amount),0) from Transaction t where t.user.id=:uid and t.transactionDate<=:through group by t.type")
+ List<Object[]> sumByTypeThroughDate(@Param("uid")Long uid,@Param("through")LocalDate through);
  @Query("select coalesce(sum(t.amount),0) from Transaction t where t.user.id=:uid and t.type=:type and t.transactionDate<=:through")
  java.math.BigDecimal sumByTypeThroughDate(@Param("uid")Long uid,@Param("type")TransactionType type,@Param("through")LocalDate through);
  @EntityGraph(attributePaths={"category","incomeSource"})

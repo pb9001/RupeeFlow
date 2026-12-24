@@ -8,4 +8,6 @@ public interface SplitSettlementRepository extends JpaRepository<SplitSettlement
  List<SplitSettlement> findByParticipantIdOrderBySettlementDateDesc(Long participantId);
  @Query("select coalesce(sum(s.amount),0) from SplitSettlement s where s.participant.id=:participantId")
  java.math.BigDecimal sumByParticipant(@Param("participantId")Long participantId);
+ @Query("select s.participant.id,coalesce(sum(s.amount),0) from SplitSettlement s where s.participant.id in :participantIds group by s.participant.id")
+ List<Object[]> sumByParticipantIds(@Param("participantIds")Collection<Long> participantIds);
 }

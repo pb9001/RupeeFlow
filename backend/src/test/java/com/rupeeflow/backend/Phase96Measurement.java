@@ -28,7 +28,13 @@ class Phase96Measurement extends BackendQaTests {
   int total=0;for(var g:list)total+=g.get("contributed").asInt();assertEquals(350,total);
   assertEquals(5000,get("transactions?page=39&size=100",jwt,200).get("totalElements").asInt());
   assertEquals(-5000,get("dashboard/summary",jwt,200).get("currentCashBalance").asInt());
-  for(String path:List.of("savings-goals","transactions?page=39&size=100","dashboard/summary")){
+  LocalDate today=LocalDate.now(ZoneId.of("Asia/Kolkata"));
+  for(int i=1;i<=10;i++){
+   LocalDate day=today.minusDays(i);
+   post("budgets",jwt,Map.of("name","RF96 budget "+i,"limitAmount",1000,"startDate",day.toString(),"endDate",day.toString(),"categoryId",cat,"warningPercentage",80),201);
+   post("splits",jwt,Map.of("title","RF96 split "+i,"totalAmount",20,"ownerShare",0,"splitType","CUSTOM","expenseDate",today.toString(),"categoryId",cat,"participants",List.of(Map.of("participantName","RF96 participant A","shareAmount",10),Map.of("participantName","RF96 participant B","shareAmount",10))),201);
+  }
+  for(String path:List.of("savings-goals","transactions?page=39&size=100","dashboard/summary","budgets","splits")){
    for(int i=0;i<5;i++)get(path,jwt,200);
    stats.clear();long[] times=new long[30];
    for(int i=0;i<times.length;i++){long t=System.nanoTime();get(path,jwt,200);times[i]=(System.nanoTime()-t)/1000;}

@@ -53,15 +53,18 @@ public class CategoryAndTransactionService {
   if(from==null)from=today.withDayOfMonth(1);
   if(to==null)to=today;
   if(to.isBefore(from))throw new BadRequestException("from must be on or before to");
-  BigDecimal periodIncome=money(transactions.sumByType(uid,TransactionType.INCOME,from,to));
-  BigDecimal periodExpenses=money(transactions.sumByType(uid,TransactionType.EXPENSE,from,to));
+  Map<TransactionType,BigDecimal> periodTotals=totals(transactions.sumByTypeBetweenDates(uid,from,to));
+  BigDecimal periodIncome=money(periodTotals.getOrDefault(TransactionType.INCOME,BigDecimal.ZERO));
+  BigDecimal periodExpenses=money(periodTotals.getOrDefault(TransactionType.EXPENSE,BigDecimal.ZERO));
   BigDecimal periodSavings=money(contributions.sumByUserBetweenDates(uid,from,to));
-  BigDecimal currentCash=money(transactions.sumByTypeThroughDate(uid,TransactionType.INCOME,today)
-    .subtract(transactions.sumByTypeThroughDate(uid,TransactionType.EXPENSE,today)).add(outstandingCash.adjustment(uid)));
+  Map<TransactionType,BigDecimal> currentTotals=totals(transactions.sumByTypeThroughDate(uid,today));
+  BigDecimal currentCash=money(currentTotals.getOrDefault(TransactionType.INCOME,BigDecimal.ZERO)
+    .subtract(currentTotals.getOrDefault(TransactionType.EXPENSE,BigDecimal.ZERO)).add(outstandingCash.adjustment(uid)));
   BigDecimal currentAllocated=money(contributions.sumByUserThroughDate(uid,today));
   return new DashboardSummary(periodIncome,periodExpenses,money(periodIncome.subtract(periodExpenses)),
     periodSavings,currentCash,currentAllocated,money(currentCash.subtract(currentAllocated)));
  }
+ private Map<TransactionType,BigDecimal> totals(List<Object[]> rows){Map<TransactionType,BigDecimal> totals=new EnumMap<>(TransactionType.class);for(Object[] row:rows)totals.put((TransactionType)row[0],(BigDecimal)row[1]);return totals;}
  public List<SpendingBreakdown> spending(Authentication a,LocalDate from,LocalDate to){
   Long uid=auth.currentUser(a.getName()).getId();
   LocalDate today=LocalDate.now(ZoneId.of("Asia/Kolkata"));

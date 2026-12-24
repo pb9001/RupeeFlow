@@ -8,12 +8,14 @@ export function useResource(read, revision = 0) {
     if (!read) return
     const request = new AbortController()
     const publish = value => {
-      if (!request.signal.aborted) setResult({ read, revision, attempt, ...value })
+      if (!request.signal.aborted) setResult(previous => ({ read, revision, attempt,
+        ...(value.error && previous?.read === read && previous.data ? { data: previous.data } : {}), ...value }))
     }
     read(request.signal).then(data => publish({ data }), error => publish({ error }))
     return () => request.abort()
   }, [read, revision, attempt])
 
-  const current = result?.read === read && result.revision === revision && result.attempt === attempt ? result : null
-  return { data: current?.data, error: current?.error, loading: !current, retry: () => setAttempt(n => n + 1) }
+  const current = result?.read === read ? result : null
+  const fresh = current?.revision === revision && current?.attempt === attempt
+  return { data: current?.data, error: fresh ? current?.error : undefined, loading: !current?.data && !fresh, refreshing: !!current?.data && !fresh, stale: !!current?.data && !fresh, retry: () => setAttempt(n => n + 1) }
 }

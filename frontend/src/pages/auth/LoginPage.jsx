@@ -6,7 +6,6 @@ import { useAuth } from '../../hooks/useAuth'
 import { ThemeToggle } from '../../components/common/ThemeToggle'
 import { Input } from '../../components/forms/Input'
 import { PasswordInput } from '../../components/forms/PasswordInput'
-import { ConnectionState } from '../../components/common/ConnectionState'
 import '../../styles/login.css'
 
 function Brand() {
@@ -81,8 +80,7 @@ function LoginFields({ admin, onBusyChange }) {
       {admin && <p className="restricted-notice"><LockKeyhole size={16} aria-hidden="true" /><span>Restricted access. Authorized administrators only.</span></p>}
       {errors.root && <p className="login-error" role="alert">{errors.root.message}</p>}
       {connectionError && <div className="login-error" role="alert"><strong>Connection interrupted</strong><p>{connectionError}</p><p>Sign-in wasn’t confirmed. You can submit again when you’re ready; we won’t retry automatically.</p></div>}
-      <button className="login-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? 'Connecting securely…' : admin ? 'Secure admin sign in' : 'Sign in'}<ArrowRight size={18} aria-hidden="true" /></button>
-      {isSubmitting && <ConnectionState compact />}
+      <button className="login-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? 'Signing in…' : admin ? 'Secure admin sign in' : 'Sign in'}<ArrowRight size={18} aria-hidden="true" /></button>
     </form>
     {!admin && <p className="login-register">New to RupeeFlow? <Link to="/register" aria-disabled={isSubmitting} onClick={event => { if (isSubmitting) event.preventDefault() }}>Create account <ArrowUpRight size={14} aria-hidden="true" /></Link></p>}
   </>

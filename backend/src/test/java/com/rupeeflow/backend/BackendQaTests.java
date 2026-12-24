@@ -685,6 +685,44 @@ class BackendQaTests {
   assertEquals(0,zeroAllowance.get("allowance").asInt());
  }
 
+ @Test void groupedDashboardAndFinancialListAggregatesPreserveValues()throws Exception {
+  String jwt=register(email()).get("accessToken").asString();
+  LocalDate today=LocalDate.now(ZoneId.of("Asia/Kolkata"));
+  var borrowed=post("money-obligations",jwt,Map.of("kind","BORROWED","personName","Borrowed test","amount",100,"eventDate",today.toString(),"dueDate",today.plusDays(5).toString()),201);
+  post("money-obligations",jwt,Map.of("kind","LENT","personName","Lent test","amount",40,"eventDate",today.toString(),"dueDate",today.plusDays(5).toString()),201);
+  var summary=get("dashboard/summary",jwt,200);
+  assertEquals(60,summary.get("currentAvailableCash").asInt());
+  assertEquals(0,summary.get("periodIncome").asInt());
+  assertEquals(0,summary.get("periodExpenses").asInt());
+  call("POST","money-obligations/"+borrowed.get("id").asLong()+"/settle",jwt,null,200);
+  assertEquals(-40,get("dashboard/summary",jwt,200).get("currentAvailableCash").asInt());
+
+  var first=post("savings-goals",jwt,Map.of("name","Grouped one","targetAmount",100),201);
+  var second=post("savings-goals",jwt,Map.of("name","Grouped two","targetAmount",100),201);
+  post("savings-goals/"+first.get("id").asLong()+"/contributions",jwt,Map.of("amount",25,"contributionDate",today.toString()),201);
+  post("savings-goals/"+first.get("id").asLong()+"/contributions",jwt,Map.of("amount",5,"contributionDate",today.toString()),201);
+  post("savings-goals/"+second.get("id").asLong()+"/contributions",jwt,Map.of("amount",10,"contributionDate",today.toString()),201);
+  Map<String,Integer> totals=new HashMap<>();for(JsonNode goal:get("savings-goals",jwt,200))totals.put(goal.get("name").asString(),goal.get("contributed").asInt());
+  assertEquals(30,totals.get("Grouped one"));assertEquals(10,totals.get("Grouped two"));
+ }
+
+ @Test void groupedSplitListAggregatesPreserveSettlementValuesAndOwnership()throws Exception {
+  String jwt=register(email()).get("accessToken").asString();
+  String other=register(email()).get("accessToken").asString();
+  String today=LocalDate.now(ZoneId.of("Asia/Kolkata")).toString();
+  long category=post("categories",jwt,categoryBody("Grouped split expense","EXPENSE"),201).get("id").asLong();
+  var first=post("splits",jwt,Map.of("title","Grouped split one","totalAmount",20,"ownerShare",0,"splitType","CUSTOM","expenseDate",today,"categoryId",category,"participants",List.of(Map.of("participantName","Alice","shareAmount",10),Map.of("participantName","Bob","shareAmount",10))),201);
+  post("splits",jwt,Map.of("title","Grouped split two","totalAmount",12,"ownerShare",0,"splitType","CUSTOM","expenseDate",today,"categoryId",category,"participants",List.of(Map.of("participantName","Cara","shareAmount",6),Map.of("participantName","Dan","shareAmount",6))),201);
+  post("splits/"+first.get("id").asLong()+"/participants/"+first.get("participants").get(0).get("id").asLong()+"/settlements",jwt,Map.of("amount",4,"settlementDate",today),201);
+  assertEquals(0,get("splits",other,200).size());
+  Map<String,JsonNode> byTitle=new HashMap<>();for(JsonNode split:get("splits",jwt,200))byTitle.put(split.get("title").asString(),split);
+  JsonNode alice=byTitle.get("Grouped split one").get("participants").get(0);
+  assertEquals(4,alice.get("paid").asInt());assertEquals(6,alice.get("pending").asInt());
+  JsonNode bob=byTitle.get("Grouped split one").get("participants").get(1);
+  assertEquals(0,bob.get("paid").asInt());assertEquals(10,bob.get("pending").asInt());
+  assertEquals(0,byTitle.get("Grouped split two").get("participants").get(0).get("paid").asInt());
+ }
+
  Map<String,Object> categoryBody(String name,String type){
   return Map.of("name",name,"type",type,"active",true);
  }
